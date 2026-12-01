@@ -47,6 +47,8 @@ export type Payment = {
   month: string;
   amountCents: number;
   status: PaymentStatus;
+  /** Refunded so far (a partial refund keeps status "paid"). */
+  refundedCents?: number;
   /** ISO date paid, or of the last attempt. */
   on: string;
   attempts: number;

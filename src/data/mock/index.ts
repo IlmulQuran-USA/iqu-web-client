@@ -1,4 +1,5 @@
-import type { DataSource } from "../contracts/index.ts";
+import type { DataSource, OpStore } from "../contracts/index.ts";
+import { createMockAdmin, memoryStore } from "./admin-repo.ts";
 import { buildDataset, type Dataset } from "./build.ts";
 import { mockEnrollment } from "./enrollment.ts";
 
@@ -8,7 +9,7 @@ import { mockEnrollment } from "./enrollment.ts";
  * clock); everything else is the same all day.
  */
 
-export function createMockSource(clock: () => Date = () => new Date()): DataSource {
+export function createMockSource(clock: () => Date = () => new Date(), store: OpStore = memoryStore()): DataSource {
   let cache: { minute: number; data: Dataset } | null = null;
   const data = () => {
     const now = clock();
@@ -16,6 +17,7 @@ export function createMockSource(clock: () => Date = () => new Date()): DataSour
     if (!cache || cache.minute !== minute) cache = { minute, data: buildDataset(now) };
     return cache.data;
   };
+  const admin = createMockAdmin(() => ({ data: data(), now: clock() }), store);
   const byStart = (from: Date, to: Date) => (s: { startsAt: string }) => s.startsAt >= from.toISOString() && s.startsAt < to.toISOString();
 
   return {
@@ -46,5 +48,6 @@ export function createMockSource(clock: () => Date = () => new Date()): DataSour
       list: async () => data().registrations,
     },
     enrollment: mockEnrollment,
+    admin,
   };
 }

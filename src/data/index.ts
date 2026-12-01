@@ -1,3 +1,4 @@
+import { cookieOpStore } from "../lib/admin/op-store.ts";
 import { portalData } from "../lib/site-env.ts";
 import type { DataSource } from "./contracts/index.ts";
 import { createLiveSource } from "./live/index.ts";
@@ -21,7 +22,7 @@ let live: DataSource | null = null;
 
 export function getData(env: Record<string, string | undefined> = process.env): DataSource {
   const mode = portalData(env);
-  if (mode === "mock") return (mock ??= createMockSource());
+  if (mode === "mock") return (mock ??= createMockSource(() => new Date(), cookieOpStore));
   if (mode === "live") return (live ??= createLiveSource());
   throw new Error("The portal is off on this site (PORTAL_DATA).");
 }

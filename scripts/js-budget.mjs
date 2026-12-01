@@ -64,7 +64,14 @@ const PORTAL_PAGES = [
   { path: "/s/overview", account: { sub: "acc-student", email: "student@ilmulquranus.org", name: "Farhana Karim", roles: ["student"] }, budget: PORTAL_KB },
   { path: "/p/overview", account: { sub: "acc-parent", email: "parent@ilmulquranus.org", name: "Amina Siddiqui", roles: ["parent"] }, budget: PORTAL_KB },
   { path: "/t/today", account: { sub: "acc-teacher", email: "teacher@ilmulquranus.org", name: "Hafez Imran Chowdhury", roles: ["teacher"] }, budget: PORTAL_KB },
-  { path: "/a/live", account: { sub: "acc-admin", email: "admin@ilmulquranus.org", name: "Preview Admin", roles: ["admin", "billing_admin"] }, budget: ADMIN_KB },
+  // Every admin route (portal Batch 2); detail pages through known preview records.
+  ...[
+    "/a/live", "/a/overview", "/a/flags", "/a/messages", "/a/registrations", "/a/registrations/IQU-9001", "/a/review", "/a/students",
+    "/a/scholarships", "/a/waitlist", "/a/applications", "/a/instructors", "/a/courses", "/a/billing", "/a/billing/send?ref=IQU-9001",
+    "/a/billing/check?ref=IQU-9001", "/a/billing/families/f-siddiqui", "/a/billing/payments", "/a/billing/payouts", "/a/billing/payouts/po_sample_001",
+    "/a/billing/reports", "/a/billing/add-student", "/a/billing/import", "/a/coupons", "/a/coupons/new", "/a/discounts", "/a/donations",
+    "/a/reports/students", "/a/reports/teachers", "/a/feedback", "/a/audit", "/a/settings", "/a/settings/home",
+  ].map((path) => ({ path, account: { sub: "acc-admin", email: "admin@ilmulquranus.org", name: "Preview Admin", roles: ["admin", "billing_admin"] }, budget: ADMIN_KB })),
 ];
 
 /** The same token src/lib/auth/session.ts signs: base64url(JSON).base64url(HMAC(derived key, payload)). */

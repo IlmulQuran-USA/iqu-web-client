@@ -75,7 +75,7 @@ export default async function StudentOverviewPage() {
           This week
         </h2>
         {thisWeek.length ? (
-          <ul className="mt-3 divide-y divide-rule rounded-card border border-rule px-5 text-ui">
+          <ul className="mt-3 divide-y divide-rule rounded-card border border-rule px-5 py-1 text-ui">
             {thisWeek.map((s) => (
               <li key={s.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
                 <span className="text-ink-body">

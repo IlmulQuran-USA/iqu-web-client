@@ -1,4 +1,33 @@
-import { Activity, CalendarClock, LayoutDashboard, LifeBuoy, LogOut, type LucideIcon } from "lucide-react";
+import {
+  Activity,
+  BarChart3,
+  BookOpen,
+  CalendarClock,
+  ClipboardList,
+  CreditCard,
+  FileSpreadsheet,
+  Flag,
+  Gift,
+  GraduationCap,
+  HandCoins,
+  HeartHandshake,
+  Hourglass,
+  Landmark,
+  LayoutDashboard,
+  LifeBuoy,
+  ListChecks,
+  LogOut,
+  Menu,
+  MessageSquare,
+  MessagesSquare,
+  ScrollText,
+  Settings,
+  TicketPercent,
+  UserPlus,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { signOut } from "@/app/actions/auth";
@@ -19,11 +48,36 @@ import { cn } from "@/lib/cn";
  * Sign out is a form POST (a server action), never a link.
  */
 
-type NavItem = { label: string; href: string; icon: LucideIcon };
+type NavItem = { label: string; href: string; icon: LucideIcon; group?: string };
 
-/** Built destinations per area (Batch 1: each role's home). */
+/** Built destinations per area. The admin's (Batch 2) are grouped by daily use (plan §4.5). */
 export const AREA_NAV: Record<Area, NavItem[]> = {
-  a: [{ label: "Live board", href: "/a/live", icon: Activity }],
+  a: [
+    { label: "Live board", href: "/a/live", icon: Activity, group: "Today" },
+    { label: "Flags", href: "/a/flags", icon: Flag, group: "Today" },
+    { label: "Overview", href: "/a/overview", icon: LayoutDashboard, group: "Today" },
+    { label: "Messages", href: "/a/messages", icon: MessageSquare, group: "Today" },
+    { label: "Enrollments", href: "/a/registrations", icon: ClipboardList, group: "Enrollment" },
+    { label: "Review queue", href: "/a/review", icon: ListChecks, group: "Enrollment" },
+    { label: "Students", href: "/a/students", icon: Users, group: "Enrollment" },
+    { label: "Scholarships", href: "/a/scholarships", icon: HeartHandshake, group: "Enrollment" },
+    { label: "Waitlist", href: "/a/waitlist", icon: Hourglass, group: "Enrollment" },
+    { label: "Applications", href: "/a/applications", icon: UserPlus, group: "Enrollment" },
+    { label: "Instructors", href: "/a/instructors", icon: GraduationCap, group: "Teaching" },
+    { label: "Courses", href: "/a/courses", icon: BookOpen, group: "Teaching" },
+    { label: "Student billing", href: "/a/billing", icon: Wallet, group: "Billing" },
+    { label: "Payments", href: "/a/billing/payments", icon: CreditCard, group: "Billing" },
+    { label: "Payouts", href: "/a/billing/payouts", icon: Landmark, group: "Billing" },
+    { label: "Billing reports", href: "/a/billing/reports", icon: FileSpreadsheet, group: "Billing" },
+    { label: "Coupons", href: "/a/coupons", icon: TicketPercent, group: "Billing" },
+    { label: "Zakat & discounts", href: "/a/discounts", icon: HandCoins, group: "Billing" },
+    { label: "Donations", href: "/a/donations", icon: Gift, group: "Giving" },
+    { label: "Student report", href: "/a/reports/students", icon: BarChart3, group: "Reports" },
+    { label: "Teacher report", href: "/a/reports/teachers", icon: BarChart3, group: "Reports" },
+    { label: "Feedback", href: "/a/feedback", icon: MessagesSquare, group: "More" },
+    { label: "Audit log", href: "/a/audit", icon: ScrollText, group: "More" },
+    { label: "Settings", href: "/a/settings", icon: Settings, group: "More" },
+  ],
   t: [{ label: "Today", href: "/t/today", icon: CalendarClock }],
   p: [{ label: "Overview", href: "/p/overview", icon: LayoutDashboard }],
   s: [{ label: "Overview", href: "/s/overview", icon: LayoutDashboard }],
@@ -49,6 +103,9 @@ export function AppShell({
   children: ReactNode;
 }) {
   const nav = AREA_NAV[area];
+  // Phones: up to five destinations as a bottom tab bar; more (the admin) as a menu in the top bar.
+  const tabs = nav.length > 1 && nav.length <= 5;
+  const menu = nav.length > 5;
   return (
     <div className="min-h-dvh bg-paper lg:grid lg:grid-cols-[16.5rem_1fr]">
       <a
@@ -59,18 +116,13 @@ export function AppShell({
       </a>
 
       <div className="hidden border-r border-rule bg-surface lg:block">
-        <aside className="sticky top-0 flex h-dvh flex-col">
-          <div className="flex h-16 items-center px-5">
+        {/* py-2 + a 56 px logo row: the row still ends at 64 px, level with the top bar, and nothing sits flush on the panel's edge. */}
+        <aside className="sticky top-0 flex h-dvh flex-col py-2">
+          <div className="flex h-14 items-center px-5">
             <Logo />
           </div>
-          <nav aria-label={AREA_NAME[area]} className="flex-1 px-3 py-4">
-            <ul className="flex flex-col gap-1">
-              {nav.map((item) => (
-                <li key={item.href}>
-                  <SideLink item={item} current={item.href === current} />
-                </li>
-              ))}
-            </ul>
+          <nav aria-label={AREA_NAME[area]} className="flex-1 overflow-y-auto px-3 py-4">
+            <NavList nav={nav} current={current} />
           </nav>
           <div className="border-t border-rule px-3 py-4">
             <p className="px-3 text-ui font-medium text-ink">{account.name}</p>
@@ -95,7 +147,7 @@ export function AppShell({
         </aside>
       </div>
 
-      <div className={cn("flex min-w-0 flex-col", nav.length > 1 && "pb-20 lg:pb-0")}>
+      <div className={cn("flex min-w-0 flex-col", tabs && "pb-20 lg:pb-0")}>
         <header className="sticky top-0 z-30 border-b border-rule bg-paper">
           <div className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
             <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -107,6 +159,7 @@ export function AppShell({
               </p>
             </div>
             {preview ? <PreviewTag /> : null}
+            {menu ? <MobileMenu nav={nav} current={current} label={AREA_NAME[area]} /> : null}
             <span
               aria-hidden="true"
               title={account.name}
@@ -131,7 +184,7 @@ export function AppShell({
         </main>
       </div>
 
-      {nav.length > 1 ? (
+      {tabs ? (
         <nav
           aria-label={AREA_NAME[area]}
           className="fixed inset-x-0 bottom-0 z-30 border-t border-rule bg-paper pb-[env(safe-area-inset-bottom)] lg:hidden"
@@ -183,5 +236,48 @@ function SideLink({ item, current = false }: { item: NavItem; current?: boolean 
       <Icon aria-hidden="true" strokeWidth={1.5} className={cn("size-5 shrink-0", current ? "text-accent-strong" : "text-ink-muted")} />
       {item.label}
     </Link>
+  );
+}
+
+/** The navigation list; grouped (the admin) when its items carry a group. */
+function NavList({ nav, current }: { nav: NavItem[]; current: string }) {
+  const groups = [...new Set(nav.map((i) => i.group ?? ""))];
+  return (
+    <div className="flex flex-col gap-4">
+      {groups.map((g) => (
+        <div key={g || "all"}>
+          {g ? <p className="eyebrow px-3 pb-1">{g}</p> : null}
+          <ul className="flex flex-col gap-0.5">
+            {nav
+              .filter((i) => (i.group ?? "") === g)
+              .map((item) => (
+                <li key={item.href}>
+                  <SideLink item={item} current={isCurrent(item.href, current)} />
+                </li>
+              ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The current destination: an exact match, or the section a detail page belongs to (/a/registrations/IQU-9001). */
+function isCurrent(href: string, current: string): boolean {
+  return current === href || (current.startsWith(`${href}/`) && !["/a/billing"].includes(href));
+}
+
+/** Below lg, when a role has more than five destinations: a menu in the top bar (no client code). */
+function MobileMenu({ nav, current, label }: { nav: NavItem[]; current: string; label: string }) {
+  return (
+    <details className="relative lg:hidden">
+      <summary className="inline-flex size-11 cursor-pointer list-none items-center justify-center rounded-button text-ink hov:bg-surface-2 [&::-webkit-details-marker]:hidden">
+        <Menu aria-hidden="true" strokeWidth={1.5} className="size-5" />
+        <span className="sr-only">{label} menu</span>
+      </summary>
+      <nav aria-label={label} className="absolute right-0 z-40 mt-2 max-h-[70dvh] w-72 overflow-y-auto rounded-card border border-rule bg-paper p-3 shadow-card">
+        <NavList nav={nav} current={current} />
+      </nav>
+    </details>
   );
 }

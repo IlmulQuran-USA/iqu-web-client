@@ -3,6 +3,7 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getData } from "@/data";
+import { clearOps } from "@/lib/admin/op-store";
 import { safeNext } from "@/lib/auth/access";
 import { SESSION_COOKIE, SESSION_LONG_S, SESSION_SHORT_S, sameSecret, signSession } from "@/lib/auth/session";
 import { clientIp } from "@/lib/server/keys";
@@ -82,6 +83,8 @@ async function headerGetter() {
 
 export async function signOut(): Promise<void> {
   (await cookies()).delete(SESSION_COOKIE);
+  // The preview session's own changes end with it (owner answer 1).
+  await clearOps();
   redirect("/login?signed-out=1");
 }
 

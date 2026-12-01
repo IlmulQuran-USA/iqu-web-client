@@ -6,13 +6,17 @@ import { getData, type ClassSession, type Student } from "@/data";
 import { requireArea } from "@/lib/auth/viewer";
 import { pageMetadata } from "@/lib/metadata";
 import { cn } from "@/lib/cn";
+import { CopyButton } from "@/components/ui/CopyButton";
+import Link from "next/link";
 
 /*
  * /a/live: the admin's landing screen (spec §7D.6 "Live board", wireframe
  * A1). Batch 1: the day strip and today's classes grouped by teacher, each
  * with its state, read from the data layer. Times in Central Time (CT), with
- * the label. Contact, the session drawer and the flags come with the admin
- * screens (Batch 2).
+ * the label. Batch 2: per class, Details (the facts Zoom measured, read only:
+ * scheduled length, minutes together, share, status) and Contact (a WhatsApp
+ * text for the teacher, copied and sent by hand; nothing is sent from here),
+ * plus a link to Flags. Nothing on this board marks attendance (spec §7C).
  */
 
 export const instant = false;
@@ -29,8 +33,9 @@ const ZONE = "America/Chicago";
 function SessionLine({ s, student, now }: { s: ClassSession; student: Student | undefined; now: Date }) {
   const start = new Date(s.startsAt);
   const name = student ? `${student.firstName} ${student.lastName}` : "Student";
+  const contact = `As-salamu alaykum. Your ${timeWithZone(start, ZONE)} class with ${name} ${s.state === "ended" ? "did not take place" : "is due now"}. Please join, or tell us if something is wrong. JazakAllahu khairan, Ilm-Ul-Quran USA`;
   return (
-    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
+    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
       <span className="min-w-0">
         <span className="font-medium text-ink">{name}</span>
         <span className="text-ink-muted"> · {timeWithZone(start, ZONE)} · {s.minutes} min</span>
@@ -45,6 +50,26 @@ function SessionLine({ s, student, now }: { s: ClassSession; student: Student | 
       ) : (
         <span className="text-ui text-ink-muted">Upcoming</span>
       )}
+      <span className="flex basis-full flex-wrap items-center gap-2">
+        <details className="group">
+          <summary className="inline-flex min-h-11 cursor-pointer items-center text-ui text-link underline-offset-2 hov:underline">Details</summary>
+          <dl className="mt-1 mb-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              ["Scheduled", `${s.minutes} min`],
+              ["Together (Zoom)", s.overlapMinutes === null ? "—" : `${s.overlapMinutes} min`],
+              ["Share", s.overlapMinutes === null ? "—" : `${Math.round((s.overlapMinutes / s.minutes) * 100)}%`],
+              ["Status", s.status ? s.status.replace(/-/g, " ") : s.state === "in_progress" ? "running" : "not started"],
+            ].map(([k, v]) => (
+              <div key={k} className="rounded-input bg-surface-2 px-3 py-2">
+                <dt className="text-ui-xs text-ink-muted">{k}</dt>
+                <dd className="text-ui text-ink">{v}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mb-2 text-ui-xs text-ink-muted">Measured by Zoom; read only. Raw join and leave events show here once the Zoom webhook is connected.</p>
+        </details>
+        {s.state !== "ended" || s.status === "teacher-no-show" ? <CopyButton value={contact} label={`message to the teacher about ${name}`} /> : null}
+      </span>
     </li>
   );
 }
@@ -71,7 +96,10 @@ export default async function LiveBoardPage() {
     <AppShell area="a" title="Live board" current="/a/live" account={viewer} preview={data.mode === "mock"}>
       <h1 className="font-display text-display-md font-medium text-ink">Live board</h1>
       <p className="mt-2 text-body text-ink-body">
-        {longDateIn(now, ZONE)} · times in Central Time (CT)
+        {longDateIn(now, ZONE)} · times in Central Time (CT) ·{" "}
+        <Link href="/a/flags" className="inline-flex min-h-11 min-w-11 items-center text-link underline underline-offset-2">
+          Flags
+        </Link>
       </p>
 
       <dl className="mt-8 grid grid-cols-2 gap-4 lg:grid-cols-4">

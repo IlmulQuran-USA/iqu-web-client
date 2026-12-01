@@ -403,6 +403,17 @@ export type Prepared = {
 };
 
 export type Ctx = { db: AnyDb; now: Date; adminLogin: string };
+/**
+ * Checking needs only the duplicate test: the database's (live) or one over
+ * other records (the admin preview's mock data set, portal Batch 2).
+ */
+export type CheckCtx = Omit<Ctx, "db"> & { db?: AnyDb; isDuplicate?: (first: string, last: string, email: string) => boolean | Promise<boolean> };
+
+async function duplicateOf(ctx: CheckCtx, first: string, last: string, email: string): Promise<boolean> {
+  if (ctx.isDuplicate) return ctx.isDuplicate(first, last, email);
+  if (ctx.db) return isDuplicate(ctx.db, first, last, email);
+  throw new Error("No duplicate check: pass db or isDuplicate.");
+}
 
 /** AS:518-526: the same student (name + email) already enrolled in monthly classes. */
 async function isDuplicate(db: AnyDb, first: string, last: string, email: string): Promise<boolean> {
@@ -431,7 +442,7 @@ function validate(i: Input, courseMissing: boolean): string[] {
   return e;
 }
 
-export async function prepare(input: Input, ctx: Ctx): Promise<Prepared> {
+export async function prepare(input: Input, ctx: CheckCtx): Promise<Prepared> {
   const i = { ...input };
   const warnings: string[] = [];
   const raw = i.course_raw.trim();
@@ -475,7 +486,7 @@ export async function prepare(input: Input, ctx: Ctx): Promise<Prepared> {
       if (agreed > gross) warnings.push(`Agreed fee ${usd(agreed)} is higher than the standard fee ${usd(gross)} — check the amount.`);
     }
   }
-  if (!errors.length && (await isDuplicate(ctx.db, i.first_name, i.last_name, i.email))) errors.push("Already in the enrollment records (same name and email).");
+  if (!errors.length && (await duplicateOf(ctx, i.first_name, i.last_name, i.email))) errors.push("Already in the enrollment records (same name and email).");
 
   if (errors.length) return { errors, warnings, row: null, gross, net: 0, courseMissing };
 
@@ -555,7 +566,7 @@ export function levelCounts(rows: PreviewRow[]): Record<Level, number> {
 }
 
 /** IM:159-176 + IM:190-283. `bytes` is the uploaded file; nothing is written. */
-export async function checkFile(bytes: Uint8Array, name: string, ctx: Ctx & { user: string; dry?: boolean }): Promise<{ error: string } | PreviewState> {
+export async function checkFile(bytes: Uint8Array, name: string, ctx: CheckCtx & { user: string; dry?: boolean }): Promise<{ error: string } | PreviewState> {
   if (bytes.byteLength <= 0 || bytes.byteLength > MAX_BYTES) return { error: "The file must be a CSV or Excel (.xlsx) file under 1 MB." };
   const ext = name.split(".").pop()?.toLowerCase() ?? "";
   if (!["csv", "xlsx"].includes(ext)) {

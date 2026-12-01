@@ -10,7 +10,7 @@ import { isProductionSite, NOINDEX_HEADER, portalEnabled, wpOrigin } from "./src
 const productionSite = isProductionSite();
 
 /** The portal's paths (src/lib/auth/access.ts): never indexed, on any site. */
-const PORTAL_SOURCES = ["/login", "/forgot-password", "/a/:path*", "/p/:path*", "/s/:path*", "/t/:path*"];
+const PORTAL_SOURCES = ["/login", "/forgot-password", "/a/:path*", "/p/:path*", "/s/:path*", "/t/:path*", "/preview/:path*"];
 
 const nextConfig: NextConfig = {
   /* config options here */

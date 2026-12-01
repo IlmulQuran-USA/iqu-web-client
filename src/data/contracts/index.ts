@@ -1,3 +1,5 @@
+import type { Actor, Op, OpBody } from "../../lib/admin/ops.ts";
+import type { AdminSnapshot } from "./admin.ts";
 import type { BillingRepo } from "./billing.ts";
 import type { PeopleRepo } from "./people.ts";
 import type { EnrollmentWriter, RegistrationsRepo } from "./registrations.ts";
@@ -13,6 +15,23 @@ import type { ScheduleRepo } from "./schedule.ts";
  * coupons, ledger, donations, …) with the same pattern.
  */
 
+/**
+ * The admin (Batch 2): one snapshot of everything the admin sees, and one
+ * way to change it. Every change is an op (src/lib/admin/ops.ts), validated
+ * by the same rules in both adapters and logged in the audit trail.
+ */
+export interface AdminRepo {
+  snapshot(): Promise<AdminSnapshot>;
+  apply(op: OpBody, actor: Actor): Promise<{ ok: true; op: Op } | { ok: false; error: string }>;
+}
+
+/** Where the mock keeps the session's changes (cookies on dev; memory in tests). The live adapter has none. */
+export interface OpStore {
+  read(): Promise<Op[]>;
+  /** true, or why it could not be kept. */
+  append(op: Op): Promise<true | string>;
+}
+
 export type DataSource = {
   mode: "mock" | "live";
   people: PeopleRepo;
@@ -20,8 +39,10 @@ export type DataSource = {
   billing: BillingRepo;
   registrations: RegistrationsRepo;
   enrollment: EnrollmentWriter;
+  admin: AdminRepo;
 };
 
+export * from "./admin.ts";
 export * from "./billing.ts";
 export * from "./people.ts";
 export * from "./registrations.ts";

@@ -26,8 +26,8 @@ function files(dir: string): string[] {
 }
 
 const rel = (p: string) => path.relative(SRC, p).split(path.sep).join("/");
-const PORTAL = [/^app\/[apst]\//, /^app\/login\//, /^app\/forgot-password\//, /^app\/actions\/auth\.ts$/, /^app\/actions\/enroll\.ts$/, /^components\/portal\//];
-const INSIDE = [/^data\//, /^lib\/auth\//];
+const PORTAL = [/^app\/[apst]\//, /^app\/login\//, /^app\/forgot-password\//, /^app\/actions\/auth\.ts$/, /^app\/actions\/enroll\.ts$/, /^app\/actions\/admin\.ts$/, /^components\/portal\//, /^components\/admin\//];
+const INSIDE = [/^data\//, /^lib\/auth\//, /^lib\/admin\//];
 
 function importsOf(file: string): string[] {
   const text = readFileSync(file, "utf8");

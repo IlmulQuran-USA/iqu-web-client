@@ -31,5 +31,7 @@ export function createLiveSource(): DataSource {
     billing: missing("billing") as DataSource["billing"],
     registrations: missing("registrations") as DataSource["registrations"],
     enrollment: missing("enrollment") as DataSource["enrollment"],
+    // Admin (Batch 2): every op becomes a Neon write (and a Stripe call for money), with the same validateOp rules and an audit_log row.
+    admin: missing("admin") as DataSource["admin"],
   };
 }
