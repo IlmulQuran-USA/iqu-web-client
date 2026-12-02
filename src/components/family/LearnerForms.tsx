@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { requestReschedule, sendFeedback, submitHomework } from "@/app/actions/family";
+import { requestReschedule, sendFeedback, submitChildHomework, submitHomework } from "@/app/actions/family";
 import { Button } from "@/components/ui/Button";
 import { Attach } from "./Attach";
 import { ErrorSummary, Saved, Select, TextArea } from "./fields";
@@ -17,13 +17,18 @@ import { useSubmit } from "./MessageForms";
 
 const longText = (max: number) => (v: string) => (v.trim().length > max ? `Keep it under ${max.toLocaleString("en-US")} characters.` : undefined);
 
-/** One homework item's answer: text, a file (a photo of written work, or a recording), or both. */
-export function HomeworkForm({ homeworkId, title, preview }: { homeworkId: string; title: string; preview: boolean }) {
-  const { state, run, pending, onSubmit, summary } = useSubmit(submitHomework);
+/**
+ * One homework item's answer: text, a file (a photo of written work, or a recording), or both. An adult
+ * learner hands in her own; with `child`, a parent hands it in for that child (/p/children/[id]; owner,
+ * 2 Dec 2026), through the parent's action, which checks the child is theirs.
+ */
+export function HomeworkForm({ homeworkId, title, preview, child }: { homeworkId: string; title: string; preview: boolean; child?: { id: string; firstName: string } }) {
+  const { state, run, pending, onSubmit, summary } = useSubmit(child ? submitChildHomework : submitHomework);
   const errors = summary?.fields ?? {};
   return (
-    <form action={run} onSubmit={onSubmit} noValidate className="space-y-4" aria-label={`Hand in: ${title}`}>
+    <form action={run} onSubmit={onSubmit} noValidate className="space-y-4" aria-label={child ? `Hand in for ${child.firstName}: ${title}` : `Hand in: ${title}`}>
       <input type="hidden" name="homeworkId" value={homeworkId} />
+      {child ? <input type="hidden" name="studentId" value={child.id} /> : null}
       {summary ? <ErrorSummary fields={summary.fields} message={"message" in summary ? summary.message : undefined} at={summary.at} /> : null}
       {state.status === "ok" ? (
         <div aria-live="polite">
@@ -34,16 +39,17 @@ export function HomeworkForm({ homeworkId, title, preview }: { homeworkId: strin
           <TextArea
             id="f-text"
             name="text"
-            label="Your answer"
+            label={child ? `${child.firstName}’s answer` : "Your answer"}
             optional
             rows={6}
             maxLength={2000}
-            hint="Write your answer, attach a photo or a recording, or both."
+            hint={child ? `Write ${child.firstName}’s answer, attach a photo or a recording, or both.` : "Write your answer, attach a photo or a recording, or both."}
             validate={longText(2000)}
             error={errors.text}
           />
           <Attach id="f-file" preview={preview} error={errors.file} label="Attach a photo or recording" />
-          <Button type="submit" loading={pending} loadingLabel="Handing in">
+          {/* On the child's page Join is the one filled button (CLAUDE.md §4), so the parent's is outlined. */}
+          <Button type="submit" variant={child ? "secondary" : "primary"} loading={pending} loadingLabel="Handing in">
             Hand it in
           </Button>
         </>

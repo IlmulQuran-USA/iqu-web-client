@@ -17,9 +17,9 @@ import { attachmentProblem } from "./attachments.ts";
 export type { FamilyActor };
 export type FamilyOp = FamilyOpBody & { id: string; at: string; actor: string; roles: string[] };
 
-export const FAMILY_OPS = new Set<FamilyOpBody["k"]>(["parent.message", "parent.reply", "parent.profile", "parent.read", "parent.confirm", "learner.homework", "learner.feedback"]);
+export const FAMILY_OPS = new Set<FamilyOpBody["k"]>(["parent.message", "parent.reply", "parent.profile", "parent.read", "parent.confirm", "parent.homework", "learner.homework", "learner.feedback"]);
 /** Sent to another person (the team): kept past the sender's sign-out so the team's view shows it (src/lib/admin/op-store.ts). */
-export const DELIVERED_OPS = new Set<FamilyOpBody["k"]>(["parent.message", "parent.reply", "parent.confirm", "learner.homework", "learner.feedback"]);
+export const DELIVERED_OPS = new Set<FamilyOpBody["k"]>(["parent.message", "parent.reply", "parent.confirm", "parent.homework", "learner.homework", "learner.feedback"]);
 
 /** The zones a family can choose (US and Canada), with the words shown in the list. */
 export const ZONE_LABELS = {
@@ -51,6 +51,8 @@ export function validateFamilyOp(op: FamilyOpBody, s: AdminSnapshot, actor: Fami
   const learner = actor.role === "student";
   if (learner && (!actor.studentId || !s.students.some((x) => x.id === actor.studentId && x.familyId === op.familyId && x.adult))) return "This belongs to another student.";
   if ((op.k === "learner.homework" || op.k === "learner.feedback") && (!learner || op.studentId !== actor.studentId)) return "This belongs to another student.";
+  // A parent hands in for one of their own children only (owner, 2 Dec 2026); an adult learner uses her own op.
+  if (op.k === "parent.homework" && (learner || !s.students.some((x) => x.id === op.studentId && x.familyId === op.familyId && x.status !== "archived"))) return "Choose one of your children.";
   switch (op.k) {
     case "parent.message":
       if (!op.subject.trim() || op.subject.length > 120) return "Give your message a short subject (up to 120 characters).";
@@ -80,8 +82,9 @@ export function validateFamilyOp(op: FamilyOpBody, s: AdminSnapshot, actor: Fami
       return op.comment.length > 1000 ? "Keep your note under 1,000 characters." : null;
     }
     case "learner.homework":
+    case "parent.homework":
       if (!/^hw-[\w-]+$/.test(op.homeworkId) ||!op.homeworkId.startsWith(`hw-${op.studentId}-`)) return "This homework is not available.";
-      if (s.homework.some((h) => h.homeworkId === op.homeworkId)) return "You already handed this in.";
+      if (s.homework.some((h) => h.homeworkId === op.homeworkId)) return op.k === "parent.homework" ? "This was already handed in." : "You already handed this in.";
       if (!op.text.trim() && !op.file) return "Write your answer or attach a file.";
       return op.text.length > MAX_TEXT ? "Keep your answer under 2,000 characters." : fileProblem(op.file);
     case "learner.feedback":
@@ -129,9 +132,15 @@ export function applyFamilyOp(s: AdminSnapshot, op: FamilyOp): void {
       return;
     }
     case "learner.homework":
-      s.homework.push({ id: `hs-${op.id}`, familyId: op.familyId, studentId: op.studentId, homeworkId: op.homeworkId, at: op.at, text: op.text.trim(), file: op.file });
+      s.homework.push({ id: `hs-${op.id}`, familyId: op.familyId, studentId: op.studentId, homeworkId: op.homeworkId, at: op.at, text: op.text.trim(), file: op.file, by: { role: "student", name: op.actor } });
       audit("homework", op.homeworkId, "homework handed in by the student");
       return;
+    case "parent.homework": {
+      s.homework.push({ id: `hs-${op.id}`, familyId: op.familyId, studentId: op.studentId, homeworkId: op.homeworkId, at: op.at, text: op.text.trim(), file: op.file, by: { role: "parent", name: op.actor } });
+      const child = s.students.find((x) => x.id === op.studentId);
+      audit("homework", op.homeworkId, `homework handed in by the family for ${child?.firstName ?? "their child"}`);
+      return;
+    }
     case "learner.feedback":
       s.feedback.unshift({ id: `fb-${op.id}`, from: "student", name: op.actor, at: op.at, text: op.text.trim(), attachment: op.file?.name ?? null, note: "" });
       audit("feedback", `fb-${op.id}`, "feedback from the student");

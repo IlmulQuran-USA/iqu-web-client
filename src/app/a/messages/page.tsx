@@ -89,7 +89,7 @@ export default async function MessagesPage({ searchParams }: SearchParams) {
         <h2 id="homework-title" className="font-display text-heading-md font-medium text-ink">
           Homework handed in
         </h2>
-        <p className="mt-1 text-ui text-ink-body">From adult learners. It comes to our team, like a message.</p>
+        <p className="mt-1 text-ui text-ink-body">From adult learners, and from parents for their children. It comes to our team, like a message.</p>
         <div className="mt-4">
           <HomeworkHandIns snap={s} preview={ctx.preview} />
         </div>

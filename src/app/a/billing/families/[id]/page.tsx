@@ -328,7 +328,7 @@ export default async function FamilyPage({ params }: { params: Promise<{ id: str
               </ul>
             )}
           </Panel>
-          {s.homework.some((h) => h.familyId === id) || s.students.some((st) => st.familyId === id && st.adult) ? (
+          {s.homework.some((h) => h.familyId === id) || s.students.some((st) => st.familyId === id && st.status !== "archived") ? (
             <Panel title="Homework handed in" id="homework">
               <HomeworkHandIns snap={s} familyId={id} preview={ctx.preview} />
             </Panel>

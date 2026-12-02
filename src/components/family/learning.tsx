@@ -98,7 +98,7 @@ export function Remarks({ remarks, zone }: { remarks: Remark[]; zone: string }) 
   );
 }
 
-const HW_LABEL: Record<Homework["status"], { text: string; tone: string }> = {
+export const HW_LABEL: Record<Homework["status"], { text: string; tone: string }> = {
   due: { text: "To do", tone: "bg-warning-tint text-warning" },
   submitted: { text: "Handed in", tone: "bg-info-tint text-info" },
   reviewed: { text: "Checked by the teacher", tone: "bg-success-tint text-success" },

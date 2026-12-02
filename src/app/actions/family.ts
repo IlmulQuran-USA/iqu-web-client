@@ -38,7 +38,7 @@ function fieldOf(k: FamilyOpBody["k"], message: string): string | undefined {
   if (k === "parent.reply") return "text";
   if (k === "parent.profile") return /name/i.test(message) ? "guardianName" : /phone/i.test(message) ? "phone" : /zone/i.test(message) ? "zone" : undefined;
   if (k === "parent.confirm") return /wrong|note/i.test(message) ? "comment" : undefined;
-  if (k === "learner.homework" || k === "learner.feedback") return /available|already/i.test(message) ? undefined : "text";
+  if (k === "learner.homework" || k === "learner.feedback" || k === "parent.homework") return /available|already|children/i.test(message) ? undefined : "text";
   return undefined;
 }
 
@@ -143,6 +143,22 @@ export async function submitHomework(_prev: FamilyActionState, form: FormData): 
   if (!done.ok) return done.state;
   // It moves to "Handed in": the page opens there and says so.
   redirect(`/s/homework?tab=submitted&sent=${encodeURIComponent(op.homeworkId)}#${encodeURIComponent(op.homeworkId)}`);
+}
+
+/**
+ * A parent hands in homework for one of their own children (owner, 2 Dec 2026: children have no login of
+ * their own). The family comes from the session; the child id from the form is checked against that family
+ * (src/lib/family/ops.ts), so another family's child is refused. It goes to our team, like the learner's.
+ */
+export async function submitChildHomework(_prev: FamilyActionState, form: FormData): Promise<FamilyActionState> {
+  const w = await who("p");
+  const a = attachment(form);
+  if ("error" in a) return a.error;
+  const studentId = s(form, "studentId", 80);
+  const op: FamilyOpBody = { k: "parent.homework", familyId: w.familyId, studentId, homeworkId: s(form, "homeworkId", 80), text: s(form, "text", 2100), file: a.file };
+  const done = await run(op, w.actor);
+  if (!done.ok) return done.state;
+  redirect(`/p/children/${encodeURIComponent(studentId)}?sent=${encodeURIComponent(op.homeworkId)}#${encodeURIComponent(op.homeworkId)}`);
 }
 
 /**

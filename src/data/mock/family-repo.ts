@@ -44,7 +44,8 @@ export function familySlice(snap: AdminSnapshot, familyId: string, data: Dataset
   const reports = data ? children.flatMap((c) => buildProgress(data, c.id)?.reports ?? []) : [];
   const now = new Date(snap.now);
   const notices = buildNotices({ now, zone: profile.zone, children, sessions, billing, threads, confirmations, reports, read: snap.noticesRead[familyId] ?? [], self: !!only });
-  return { now: snap.now, profile, family, children, teachers, sessions, billing, threads, notices, confirmations };
+  const submissions = snap.homework.filter((h) => h.familyId === familyId && ids.has(h.studentId));
+  return { now: snap.now, profile, family, children, teachers, sessions, billing, threads, notices, confirmations, submissions };
 }
 
 /** An adult learner's own view (Batch 4): her own account, cut to her own student record. null for anyone who is not an adult learner. */
@@ -53,7 +54,7 @@ export function learnerSlice(snap: AdminSnapshot, studentId: string, data: Datas
   if (!student) return null;
   const view = familySlice(snap, student.familyId, data, student.id);
   if (!view) return null;
-  return { ...view, student, submissions: snap.homework.filter((h) => h.studentId === student.id && h.familyId === student.familyId) };
+  return { ...view, student };
 }
 
 export function createMockFamily(admin: AdminRepo, store: OpStore, clock: () => Date, data: () => Dataset): FamilyRepo {
@@ -69,7 +70,7 @@ export function createMockFamily(admin: AdminRepo, store: OpStore, clock: () => 
       const error = validateFamilyOp(body, snap, actor);
       if (error) return { ok: false, error };
       // Homework is handed in only for an item her teacher set and that is still due (progress: SOURCE PENDING).
-      if (body.k === "learner.homework" && !buildProgress(data(), body.studentId)?.homework.some((h) => h.id === body.homeworkId && h.status === "due")) return { ok: false, error: "This homework is not available." };
+      if ((body.k === "learner.homework" || body.k === "parent.homework") && !buildProgress(data(), body.studentId)?.homework.some((h) => h.id === body.homeworkId && h.status === "due")) return { ok: false, error: "This homework is not available." };
       const op = { ...body, id: randomId(), at: clock().toISOString(), actor: actor.name, roles: [actor.role === "student" ? "student" : "parent"] } as FamilyOp;
       const saved = await store.append(op as unknown as Op);
       return saved === true ? { ok: true, id: op.id } : { ok: false, error: saved };

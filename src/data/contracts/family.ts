@@ -25,13 +25,25 @@ import type { ClassSession } from "./schedule.ts";
 export type Attachment = { name: string; size: number; type: string };
 
 /**
- * Homework an adult learner handed in (Batch 4). It goes to our team, like a message (owner, 2 Dec 2026;
- * answer 7), never to a teacher inbox. Live contract: the same write path as a parent message (one row in
- * the messages store, kind "homework", with the family, the student and the homework id; its file follows
- * the Attachment contract above). The admin reads it in the inbox (/a/messages) and on the family's admin
- * page (/a/billing/families/[id]). Teachers keep Telegram and Sheets (answer 6) and get no copy from the portal.
+ * Homework handed in: by an adult learner for herself (Batch 4), or by a parent for one of their own
+ * children, who have no login of their own (owner, 2 Dec 2026). It goes to our team, like a message (answer
+ * 7), never to a teacher inbox. Live contract: the same write path as a parent message (one row in the
+ * messages store, kind "homework", with the family, the student, the homework id and who handed it in; its
+ * file follows the Attachment contract above). The admin reads it in the inbox (/a/messages) and on the
+ * family's admin page (/a/billing/families/[id]), labelled "Handed in by <name>". Teachers keep Telegram and
+ * Sheets (answer 6) and get no copy from the portal.
  */
-export type HomeworkSubmission = { id: string; familyId: string; studentId: string; homeworkId: string; at: string; text: string; file: Attachment | null };
+export type HomeworkSubmission = {
+  id: string;
+  familyId: string;
+  studentId: string;
+  homeworkId: string;
+  at: string;
+  text: string;
+  file: Attachment | null;
+  /** Who handed it in: the adult learner herself, or the parent on the child's behalf (their account name). */
+  by: { role: "student" | "parent"; name: string };
+};
 
 /** A class as a parent sees it: status and scheduled length; no Zoom minutes. */
 export type FamilySession = Omit<ClassSession, "overlapMinutes">;
@@ -76,6 +88,8 @@ export type FamilyView = {
   threads: Thread[];
   notices: Notice[];
   confirmations: WeekConfirmation[];
+  /** Homework handed in for these children (by the parent, or an adult learner for herself). */
+  submissions: HomeworkSubmission[];
 };
 
 /**
@@ -85,7 +99,7 @@ export type FamilyView = {
  * teacher, her billing, her messages with our team, her notices and the homework she handed in. No weekly
  * confirmations (a parent's check, spec §7D.4). The student id comes from the session, never from the URL.
  */
-export type LearnerView = FamilyView & { student: Student; submissions: HomeworkSubmission[] };
+export type LearnerView = FamilyView & { student: Student };
 
 /** What a parent can change (each validated as their own family's, src/lib/family/ops.ts). */
 export type FamilyOpBody =
@@ -94,6 +108,8 @@ export type FamilyOpBody =
   | { k: "parent.profile"; familyId: string; guardianName: string; phone: string; zone: string; notify: FamilyProfile["notify"] }
   | { k: "parent.read"; familyId: string; noticeIds: string[] }
   | { k: "parent.confirm"; familyId: string; week: string; ok: boolean; comment: string }
+  // A parent hands in homework for one of their own children (owner, 2 Dec 2026: children have no login).
+  | { k: "parent.homework"; familyId: string; studentId: string; homeworkId: string; text: string; file: Attachment | null }
   // An adult learner's own (Batch 4): homework handed in, and feedback for our team (the admin's Feedback page).
   | { k: "learner.homework"; familyId: string; studentId: string; homeworkId: string; text: string; file: Attachment | null }
   | { k: "learner.feedback"; familyId: string; studentId: string; text: string; file: Attachment | null };

@@ -5,8 +5,9 @@ import type { AdminSnapshot } from "@/data/contracts";
 import { getData } from "@/data";
 
 /*
- * Homework an adult learner handed in (owner, 2 Dec 2026): it comes to our
- * team like a message (answer 7), never to a teacher inbox. Shown in the
+ * Homework handed in by an adult learner, or by a parent for their child
+ * (owner, 2 Dec 2026), labelled "Handed in by <name>": it comes to our team
+ * like a message (answer 7), never to a teacher inbox. Shown in the
  * admin inbox (/a/messages, every family) and on the family's admin page
  * (/a/billing/families/[id], that family only). Newest first. The homework's
  * title is read through the progress contract (SOURCE PENDING); the answer
@@ -51,7 +52,10 @@ export async function HomeworkHandIns({
               </span>{" "}
               · {titles.get(h.homeworkId) ?? "Homework"}
             </p>
-            <p className="text-ui-xs text-ink-muted">{when(h.at)}</p>
+            <p className="text-ui-xs text-ink-muted">
+              Handed in by {h.by.name}
+              {h.by.role === "parent" ? " (parent)" : ""} · {when(h.at)}
+            </p>
             {h.text ? (
               <p className="mt-1 max-w-prose text-body break-words whitespace-pre-wrap text-ink">
                 {h.text}

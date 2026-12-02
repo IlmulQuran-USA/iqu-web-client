@@ -242,7 +242,47 @@ test("homework: her due item is handed in once, shows as handed in, and other it
   const handed = items.find((h) => h.id === due.id)!;
   assert.equal(handed.status, "submitted");
   assert.deepEqual(handed.submission?.file, audio);
+  assert.deepEqual(handed.submission?.by, { role: "student", name: "Farhana Karim" });
   assert.equal((await src.admin.snapshot()).homework.length, 1, "the team can see it");
+});
+
+test("parent@ hands in homework for her own children only, labelled with her name; another family's child is refused and a real 404", async () => {
+  const { src, store } = source();
+  const yusufDue = (await src.progress.forStudent("s-yusuf"))!.homework.find((h) => h.status === "due")!;
+  const farhanaDue = (await src.progress.forStudent("s-farhana"))!.homework.find((h) => h.status === "due")!;
+  const photo = { name: "sabaq.jpg", size: 800_000, type: "image/jpeg" };
+  // Another family's child: refused, with the form's family or a forged one.
+  assert.deepEqual(await src.family.apply({ k: "parent.homework", familyId: "f-siddiqui", studentId: "s-farhana", homeworkId: farhanaDue.id, text: "Answer", file: null }, AMINA), { ok: false, error: "Choose one of your children." });
+  assert.equal((await src.family.apply({ k: "parent.homework", familyId: "f-karim", studentId: "s-farhana", homeworkId: farhanaDue.id, text: "Answer", file: null }, AMINA)).ok, false, "a forged family id");
+  // Another parent, for Yusuf.
+  const other = (await src.admin.snapshot()).families.find((f) => f.id !== "f-siddiqui" && f.id !== "f-karim")!;
+  const OTHER = { name: other.guardianName, familyId: other.id, role: "parent" as const, studentId: null };
+  assert.equal((await src.family.apply({ k: "parent.homework", familyId: other.id, studentId: "s-yusuf", homeworkId: yusufDue.id, text: "Answer", file: null }, OTHER)).ok, false);
+  assert.equal(await detailExists("/p/children/s-yusuf", { ...PARENT, id: "u-other", familyId: other.id }, src), false, "another family's child: real 404");
+  // The learner keeps her own op; a parent cannot use it.
+  assert.equal((await src.family.apply({ k: "parent.homework", familyId: "f-karim", studentId: "s-farhana", homeworkId: farhanaDue.id, text: "Answer", file: null }, FARHANA)).ok, false);
+  assert.equal((await src.family.apply({ k: "learner.homework", familyId: "f-siddiqui", studentId: "s-yusuf", homeworkId: yusufDue.id, text: "Answer", file: null }, AMINA)).ok, false);
+  // Someone else's homework id, and an item that is not due.
+  assert.equal((await src.family.apply({ k: "parent.homework", familyId: "f-siddiqui", studentId: "s-yusuf", homeworkId: farhanaDue.id, text: "Answer", file: null }, AMINA)).ok, false);
+  assert.equal((await src.family.apply({ k: "parent.homework", familyId: "f-siddiqui", studentId: "s-yusuf", homeworkId: "hw-s-yusuf-2", text: "Late", file: null }, AMINA)).ok, false, "only a due item");
+  assert.equal(store.ops.length, 0, "nothing refused was kept");
+
+  // Her own child: accepted once.
+  assert.ok((await src.family.apply({ k: "parent.homework", familyId: "f-siddiqui", studentId: "s-yusuf", homeworkId: yusufDue.id, text: "He read it three times.", file: photo }, AMINA)).ok);
+  assert.deepEqual(await src.family.apply({ k: "parent.homework", familyId: "f-siddiqui", studentId: "s-yusuf", homeworkId: yusufDue.id, text: "Again", file: null }, AMINA), { ok: false, error: "This was already handed in." });
+
+  const v = (await src.family.view("f-siddiqui"))!;
+  assert.equal(v.submissions.length, 1);
+  assert.deepEqual(v.submissions[0].by, { role: "parent", name: "Amina Siddiqui" });
+  const handed = homeworkWith((await src.progress.forStudent("s-yusuf"))!.homework, v.submissions).find((h) => h.id === yusufDue.id)!;
+  assert.equal(handed.status, "submitted");
+  assert.deepEqual(handed.submission?.file, photo);
+  const snap = await src.admin.snapshot();
+  assert.equal(snap.homework.length, 1, "the team can see it");
+  assert.equal(snap.homework[0].familyId, "f-siddiqui");
+  assert.ok(snap.audit.some((a) => a.action === "parent.homework" && !!a.after?.includes("Yusuf")));
+  assert.equal((await src.family.view(other.id))!.submissions.length, 0, "no other family sees it");
+  assert.equal((await src.family.learner("s-farhana"))!.submissions.length, 0, "nor student@");
 });
 
 test("feedback from student@ shows on the admin's Feedback page with her name", async () => {

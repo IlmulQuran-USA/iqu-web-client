@@ -40,8 +40,9 @@ export function createLiveSource(): DataSource {
     // action inside the join window (src/lib/family/join.ts). Attachments upload to a private Vercel Blob store first
     // (attachments/{familyId}/{yyyy-mm}/{uuid}, one-time client upload token); the row keeps the key, the team opens it through
     // a short-lived signed link, never a public URL, never emailed (src/data/contracts/family.ts Attachment).
-    // Handed-in homework (owner, 2 Dec 2026) is written like a parent message (message_threads, kind "homework") and read by
-    // the admin inbox and the family's admin page; no teacher copy (src/data/contracts/family.ts HomeworkSubmission).
+    // Handed-in homework (owner, 2 Dec 2026), by an adult learner or by a parent for their own child (children have no
+    // login), is written like a parent message (message_threads, kind "homework", with who handed it in) and read by the
+    // admin inbox and the family's admin page; no teacher copy (src/data/contracts/family.ts HomeworkSubmission).
     family: missing("family") as DataSource["family"],
     progress: {
       forStudent: () => {

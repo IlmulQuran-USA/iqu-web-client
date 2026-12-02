@@ -2,25 +2,30 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { courseById } from "@/content/pricing";
 import { familyContext, familyMeta, FamilyShell } from "@/components/family/context";
-import { HomeworkList, JuzGrid, Remarks, StatusLegend, Tracks } from "@/components/family/learning";
+import { Saved } from "@/components/family/fields";
+import { HW_LABEL, JuzGrid, Remarks, StatusLegend, Tracks } from "@/components/family/learning";
+import { HomeworkForm } from "@/components/family/LearnerForms";
 import { JoinClassButton } from "@/components/family/JoinClassButton";
-import { ChildSwitcher, ClassRow, Empty, Fact, JoinPreviewSwitch, MoreLink, PreviewNote, Section } from "@/components/family/ui";
+import { AttachmentLine, ChildSwitcher, ClassRow, Empty, Fact, JoinPreviewSwitch, MoreLink, PreviewNote, Section } from "@/components/family/ui";
 import { dateIn, timeWithZone, zoneLabelIn } from "@/components/portal/format";
 import { ArchFrame } from "@/components/ui/ArchFrame";
-import { monthLong } from "@/lib/family/billing";
+import { cn } from "@/lib/cn";
+import { dayText, monthLong } from "@/lib/family/billing";
 import { joinOpensAt, previewJoinState } from "@/lib/family/join";
-import { nextClass } from "@/lib/family/learner";
+import { homeworkWith, nextClass } from "@/lib/family/learner";
 import { childOf, monthStats, ymdIn } from "@/lib/family/view";
 
 /*
- * /p/children/[id]: one child, read only (spec §7D.4; plan §4.3). The id is
+ * /p/children/[id]: one child (spec §7D.4; plan §4.3); read only except the homework hand-in. The id is
  * looked up only among the signed-in family's own children; anything else is
  * a 404, so one family can never open another's child. Course, teacher (a
  * monogram arch: no stock photo, no invented portrait), the week's schedule
  * in the family's zone, recent classes with status and class length (never
  * the Zoom minutes: owner answer 8), progress (Sabaq / Sabqi / Manzil or the
  * course's own track; SOURCE PENDING), the teacher's remarks, homework and
- * report cards. "Report a problem" with a class opens a message to our team
+ * report cards. The parent hands in homework here for this child, who has no
+ * login of their own (owner, 2 Dec 2026): the same form as /s/homework, sent
+ * to our team and labelled "Handed in by <parent>". "Report a problem" with a class opens a message to our team
  * about that class (owner answer 7: there is no teacher inbox).
  */
 
@@ -43,7 +48,13 @@ export default async function ChildPage({ params, searchParams }: PageProps<"/p/
   const teacher = view.teachers.find((t) => t.id === child.teacherId) ?? null;
   const mine = view.sessions.filter((s) => s.studentId === child.id);
   const next = nextClass(mine, now.getTime());
-  const forced = previewJoinState((await searchParams).join, ctx.preview);
+  const sp = await searchParams;
+  const forced = previewJoinState(sp.join, ctx.preview);
+  // Homework, with what was handed in for this child; one answer form at a time: the item asked for, or the first due.
+  const homework = homeworkWith(progress?.homework ?? [], view.submissions.filter((x) => x.studentId === child.id));
+  const sentHw = typeof sp.sent === "string" ? (homework.find((h) => h.id === sp.sent && h.submission) ?? null) : null;
+  const due = homework.filter((h) => h.status === "due");
+  const openHw = due.find((h) => h.id === sp.hw) ?? due[0] ?? null;
   const upcoming = mine.filter((s) => s.state !== "ended" || s.id === next?.id).slice(0, 6);
   const recent = mine.filter((s) => s.state === "ended" && s.id !== next?.id).slice(-10).reverse();
   const stats = monthStats(mine, today.slice(0, 7), zone);
@@ -138,8 +149,53 @@ export default async function ChildPage({ params, searchParams }: PageProps<"/p/
             {progress ? (
               <Section title="Homework" id="homework">
                 <div className="space-y-4">
-                  {ctx.preview ? <PreviewNote plain>Preview: sample homework. Where it will come from is still being decided.</PreviewNote> : null}
-                  {progress.homework.length ? <HomeworkList items={progress.homework} /> : <Empty>No homework this week.</Empty>}
+                  {ctx.preview ? <PreviewNote plain>Preview: sample homework. Where it will come from is still being decided. Nothing you hand in is sent to anyone.</PreviewNote> : null}
+                  {sentHw ? (
+                    <div role="status">
+                      <Saved>
+                        “{sentHw.title}” is handed in for {child.firstName}.{ctx.preview ? " Preview: it is kept for this session, and nothing was sent." : " It has gone to our team."}
+                      </Saved>
+                    </div>
+                  ) : null}
+                  {homework.length ? (
+                    <ul className="divide-y divide-rule">
+                      {homework.map((h) => (
+                        <li key={h.id} id={h.id} className="scroll-mt-24 py-4 first:pt-0 last:pb-0">
+                          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                            <h3 className="font-medium text-ink">{h.title}</h3>
+                            <span className={cn("inline-flex items-center rounded-chip px-2 py-0.5 text-ui-sm font-medium", HW_LABEL[h.status].tone)}>{HW_LABEL[h.status].text}</span>
+                          </div>
+                          <p className="mt-1 max-w-measure text-ui text-ink-body">{h.detail}</p>
+                          <p className="mt-1 text-ui-sm text-ink-muted">Due {dayText(h.due)}</p>
+                          {h.submission ? (
+                            <div className="mt-3 rounded-card bg-surface-2 p-4">
+                              <p className="text-ui text-ink-muted">
+                                Handed in by {h.submission.by.name} on {dateIn(new Date(h.submission.at), zone)}
+                              </p>
+                              {h.submission.text ? <p className="mt-1 max-w-measure text-ui break-words whitespace-pre-line text-ink">{h.submission.text}</p> : null}
+                              <AttachmentLine file={h.submission.file} preview={ctx.preview} />
+                            </div>
+                          ) : null}
+                          {h.feedback ? <p className="mt-3 max-w-measure rounded-card bg-surface-2 px-3 py-2 text-ui text-ink-body">Teacher’s note: {h.feedback}</p> : null}
+                          {h.status === "due" ? (
+                            openHw?.id === h.id ? (
+                              <div className="mt-4 border-t border-rule pt-4">
+                                <HomeworkForm homeworkId={h.id} title={h.title} preview={ctx.preview} child={{ id: child.id, firstName: child.firstName }} />
+                              </div>
+                            ) : (
+                              <div className="mt-2">
+                                <MoreLink href={`/p/children/${child.id}?hw=${h.id}#${h.id}`}>
+                                  Hand it in<span className="sr-only">: {h.title}</span>
+                                </MoreLink>
+                              </div>
+                            )
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <Empty>No homework this week.</Empty>
+                  )}
                 </div>
               </Section>
             ) : null}
