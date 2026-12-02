@@ -57,6 +57,16 @@ export interface ScheduleRepo {
   forStudent(studentId: string, from: Date, to: Date): Promise<ClassSession[]>;
   forTeacher(teacherId: string, from: Date, to: Date): Promise<ClassSession[]>;
   between(from: Date, to: Date): Promise<ClassSession[]>;
+  /**
+   * The class's Zoom join link (Batch 4, JoinClassButton). Asked for only by
+   * the join action, after it has checked the class is the person's own and
+   * inside its join window (src/lib/family/join.ts), so the link never sits
+   * in a page. Live: the student's recurring meeting stored at enrolment
+   * (spec §7.x "Create the class": created by the Zoom API or pasted by the
+   * admin). The mock has no real meetings: null, and the portal says the step
+   * is being set up.
+   */
+  meetingLink(sessionId: string): Promise<string | null>;
 }
 
 /** The status the overlap gives, with these thresholds (spec §7C.2). Pure: every adapter uses it. */

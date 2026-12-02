@@ -132,7 +132,18 @@ export function ErrorSummary({ fields, message, at }: { fields?: Record<string, 
         <ul className="mt-1 pl-6 text-ui">
           {list.map(([name, text]) => (
             <li key={name}>
-              <a href={`#f-${name}`} className="inline-flex min-h-11 items-center text-link underline underline-offset-2">
+              <a
+                href={`#f-${name}`}
+                onClick={(e) => {
+                  // A bare #anchor only scrolls: put the cursor in the field, with its label in view.
+                  const field = document.getElementById(`f-${name}`);
+                  if (!field) return;
+                  e.preventDefault();
+                  (document.querySelector(`label[for="f-${name}"]`) ?? field).scrollIntoView({ block: "start" });
+                  field.focus({ preventScroll: true });
+                }}
+                className="inline-flex min-h-11 items-center text-link underline underline-offset-2"
+              >
                 {text}
               </a>
             </li>

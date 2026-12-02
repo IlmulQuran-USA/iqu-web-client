@@ -96,7 +96,11 @@ export function helpText(help: NonNullable<PaidLine["help"]>): string {
   return `Help with fees: ${help.level}% from ${fundLabel(help.fund)}`;
 }
 
-export function familyBilling(account: BillingAccount, children: Pick<Student, "id" | "firstName">[], today: string): FamilyBilling {
+/** For an adult learner's own billing (Batch 4): links into /s and words addressed to her. */
+export type BillingAudience = { base: "/p" | "/s"; self: boolean };
+const FAMILY: BillingAudience = { base: "/p", self: false };
+
+export function familyBilling(account: BillingAccount, children: Pick<Student, "id" | "firstName">[], today: string, audience: BillingAudience = FAMILY): FamilyBilling {
   const name = (id: string) => children.find((c) => c.id === id)?.firstName ?? "Your child";
   const lines: PaidLine[] = [];
   const scholarships: ScholarshipCard[] = [];
@@ -152,19 +156,20 @@ export function familyBilling(account: BillingAccount, children: Pick<Student, "
     owed,
     owedCents,
     inFreeMonth,
-    notice: billingNotice(account, { allFunded, inFreeMonth, nextCharge, owed, owedCents, free }),
+    notice: billingNotice(account, { allFunded, inFreeMonth, nextCharge, owed, owedCents, free }, audience),
     history,
   };
 }
 
-const PAY = { label: "Pay now", href: "/p/billing/pay" };
-const UPDATE = { label: "Update payment method", href: "/p/billing/payment-method" };
-const TALK = { label: "Message our team", href: "/p/messages/new?topic=billing" };
-
 function billingNotice(
   a: BillingAccount,
   x: { allFunded: boolean; inFreeMonth: boolean; nextCharge: FamilyBilling["nextCharge"]; owed: FamilyBilling["owed"]; owedCents: number; free: { from: string; to: string } | null },
+  audience: BillingAudience,
 ): BillingNotice | null {
+  const PAY = { label: "Pay now", href: `${audience.base}/billing/pay` };
+  const UPDATE = { label: "Update payment method", href: `${audience.base}/billing/payment-method` };
+  const TALK = { label: "Message our team", href: `${audience.base}/messages/new?topic=billing` };
+  const forYou = audience.self ? "for you" : "for your family";
   if (x.allFunded) return null;
   const lastFailed = [...a.payments].sort((p, q) => q.month.localeCompare(p.month)).find((p) => p.status === "failed");
   if (x.owed.length) {
@@ -174,7 +179,7 @@ function billingNotice(
       x.owed.length === 1 && x.nextCharge
         ? `If it is still unpaid on ${dayText(x.nextCharge.on)}, it is charged together with the new month, in one payment of ${usd(x.nextCharge.totalCents)}.`
         : "We never charge more than one earlier month with a new one. Our team will contact you to agree how to settle the rest.",
-      "Classes continue while we sort it out together. If paying it all at once is difficult for your family, please talk to us: in some cases our team can waive an earlier month.",
+      `Classes continue while we sort it out together. If paying it all at once is difficult ${forYou}, please talk to us: in some cases our team can waive an earlier month.`,
     ];
     return { tone: "danger", title: "Some earlier months are unpaid", body, actions: [{ ...PAY, primary: true }, UPDATE, TALK] };
   }

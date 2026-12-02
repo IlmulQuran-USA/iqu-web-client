@@ -3,6 +3,7 @@ import { instructorIds } from "@/content/instructors";
 import { monthlyCourses } from "@/content/pricing";
 import { COOKIES, locationCode } from "@/lib/consent";
 import { decideAccess, isPortalPath } from "@/lib/auth/access";
+import { portalRecordMissing, type ProxyWho } from "@/lib/auth/proxy-check";
 import { CLERK_SESSION_COOKIE, clerkEnv, rolesFromClaims, verifyClerkToken } from "@/lib/auth/clerk";
 import { SESSION_COOKIE, verifySession, type Role } from "@/lib/auth/session";
 import { legacyHop } from "@/lib/legacy-redirect";
@@ -36,24 +37,34 @@ import { portalAuth, portalEnabled, previewPassword, wpOrigin } from "@/lib/site
  *    PORTAL_DATA=live); a stranger goes to /login, and a signed-in person who
  *    opens another role's area goes to their own home. Each page checks again
  *    (src/lib/auth/viewer.ts requireArea).
+ * 5. Portal detail pages (a child, a report, a receipt, a conversation, a
+ *    registration…): a record that is missing or belongs to someone else
+ *    gets a real 404 here, for the same reason as 2 (portal Batch 4;
+ *    src/lib/auth/exists.ts). The page's own notFound() stays as a second line.
  */
 const known: Record<string, Set<string>> = {
   courses: new Set<string>(monthlyCourses.map((c) => c.id)),
   instructors: new Set<string>(instructorIds),
 };
 
-/** The signed-in roles from the portal's session cookie (preview or Clerk), or null. */
-async function sessionRoles(request: NextRequest): Promise<{ roles: Role[] } | null> {
+/** The signed-in roles from the portal's session cookie (preview or Clerk), and who it is, or null. */
+async function sessionOf(request: NextRequest): Promise<{ roles: Role[]; who: ProxyWho } | null> {
   const provider = portalAuth();
   if (provider === "preview") {
     const session = await verifySession(request.cookies.get(SESSION_COOKIE)?.value, previewPassword() as string);
-    return session ? { roles: session.roles } : null;
+    return session ? { roles: session.roles, who: { sub: session.sub } } : null;
   }
   if (provider === "clerk") {
     const { pem, authorizedParties } = clerkEnv();
     const claims = pem ? await verifyClerkToken(request.cookies.get(CLERK_SESSION_COOKIE)?.value, pem, { authorizedParties }) : null;
     const roles = claims ? rolesFromClaims(claims) : [];
-    return roles.length ? { roles } : null;
+    if (!claims || !roles.length) return null;
+    const meta = claims.metadata ?? {};
+    const id = (v: unknown) => (typeof v === "string" && v ? v : null);
+    return {
+      roles,
+      who: { account: { id: claims.sub, email: claims.email ?? "", name: claims.name ?? "", roles, familyId: id(meta.familyId), studentId: id(meta.studentId), teacherId: id(meta.teacherId) } },
+    };
   }
   return null;
 }
@@ -63,14 +74,19 @@ async function route(request: NextRequest): Promise<NextResponse> {
   if (hop) return NextResponse.redirect(new URL(hop.location, request.url), hop.status);
   // 4. The portal (src/lib/auth/access.ts): 404 where it is closed, sign-in for strangers, own home for another role's area.
   if (isPortalPath(request.nextUrl.pathname)) {
+    const session = portalEnabled() ? await sessionOf(request) : null;
     const decision = decideAccess({
       pathname: request.nextUrl.pathname,
       search: request.nextUrl.search,
       enabled: portalEnabled(),
-      session: portalEnabled() ? await sessionRoles(request) : null,
+      session,
     });
     if (decision.action === "notFound") return NextResponse.rewrite(new URL("/_portal-closed", request.url));
     if (decision.action === "redirect") return NextResponse.redirect(new URL(decision.to, request.url), 307);
+    // A detail page whose record is missing or someone else's: a real 404 before the page streams (src/lib/auth/exists.ts).
+    if (await portalRecordMissing(request.nextUrl.pathname, (name) => request.cookies.get(name)?.value, session?.who ?? null)) {
+      return NextResponse.rewrite(new URL("/_portal-missing", request.url));
+    }
     return NextResponse.next();
   }
   const [, section = "", slug = "", extra] = request.nextUrl.pathname.split("/");

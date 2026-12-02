@@ -3,10 +3,13 @@ import { notFound } from "next/navigation";
 import { courseById } from "@/content/pricing";
 import { familyContext, familyMeta, FamilyShell } from "@/components/family/context";
 import { HomeworkList, JuzGrid, Remarks, StatusLegend, Tracks } from "@/components/family/learning";
-import { ChildSwitcher, ClassRow, Empty, Fact, MoreLink, PreviewNote, Section } from "@/components/family/ui";
-import { dateIn, zoneLabelIn } from "@/components/portal/format";
+import { JoinClassButton } from "@/components/family/JoinClassButton";
+import { ChildSwitcher, ClassRow, Empty, Fact, JoinPreviewSwitch, MoreLink, PreviewNote, Section } from "@/components/family/ui";
+import { dateIn, timeWithZone, zoneLabelIn } from "@/components/portal/format";
 import { ArchFrame } from "@/components/ui/ArchFrame";
 import { monthLong } from "@/lib/family/billing";
+import { joinOpensAt, previewJoinState } from "@/lib/family/join";
+import { nextClass } from "@/lib/family/learner";
 import { childOf, monthStats, ymdIn } from "@/lib/family/view";
 
 /*
@@ -28,7 +31,7 @@ export async function generateMetadata({ params }: PageProps<"/p/children/[id]">
   return familyMeta("Your child", `/p/children/${id}`);
 }
 
-export default async function ChildPage({ params }: PageProps<"/p/children/[id]">) {
+export default async function ChildPage({ params, searchParams }: PageProps<"/p/children/[id]">) {
   const { id } = await params;
   const ctx = await familyContext(`/p/children/${id}`);
   const { view, zone, data } = ctx;
@@ -39,8 +42,10 @@ export default async function ChildPage({ params }: PageProps<"/p/children/[id]"
   const progress = await data.progress.forStudent(child.id);
   const teacher = view.teachers.find((t) => t.id === child.teacherId) ?? null;
   const mine = view.sessions.filter((s) => s.studentId === child.id);
-  const upcoming = mine.filter((s) => s.state !== "ended").slice(0, 6);
-  const recent = mine.filter((s) => s.state === "ended").slice(-10).reverse();
+  const next = nextClass(mine, now.getTime());
+  const forced = previewJoinState((await searchParams).join, ctx.preview);
+  const upcoming = mine.filter((s) => s.state !== "ended" || s.id === next?.id).slice(0, 6);
+  const recent = mine.filter((s) => s.state === "ended" && s.id !== next?.id).slice(-10).reverse();
   const stats = monthStats(mine, today.slice(0, 7), zone);
   const course = child.courseId ? courseById(child.courseId).label : "Weekend Ilm Program";
   const hifz = child.courseId === "quran-hifz" && progress?.juzDone;
@@ -71,13 +76,32 @@ export default async function ChildPage({ params }: PageProps<"/p/children/[id]"
               {upcoming.length ? (
                 <ul className="-my-3 divide-y divide-rule">
                   {upcoming.map((s) => (
-                    <ClassRow key={s.id} s={s} zone={zone} />
+                    <ClassRow
+                      key={s.id}
+                      s={s}
+                      zone={zone}
+                      action={
+                        s.id === next?.id ? (
+                          <JoinClassButton
+                            sessionId={s.id}
+                            startsAt={s.startsAt}
+                            minutes={s.minutes}
+                            opensText={timeWithZone(joinOpensAt(s.startsAt), zone)}
+                            serverNow={now.getTime()}
+                            forced={forced}
+                            who={`${child.firstName}’s`}
+                            ended={<span className="text-ui text-ink-muted">Ended · being checked</span>}
+                          />
+                        ) : undefined
+                      }
+                    />
                   ))}
                 </ul>
               ) : (
-                <Empty>No class in the next two weeks. If that’s not right, please message our team.</Empty>
+                <Empty action={<MoreLink href={`/p/messages/new?child=${child.id}`}>Message our team</MoreLink>}>No class in the next two weeks. If that’s not right, please let us know.</Empty>
               )}
             </Section>
+            {ctx.preview && next ? <JoinPreviewSwitch path={`/p/children/${child.id}`} current={forced} who="Families" /> : null}
 
             <Section title="Recent classes" id="classes">
               <p className="-mt-2 mb-3 text-ui text-ink-body tabular-nums">

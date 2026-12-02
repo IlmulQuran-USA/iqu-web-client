@@ -51,6 +51,21 @@ export const cookieOpStore: OpStore = {
   },
 };
 
+/**
+ * The same ops read from a request's cookies, for the proxy (no next/headers
+ * there). Read only: the proxy never changes them.
+ */
+export function requestOpStore(get: (name: string) => string | undefined): OpStore {
+  return {
+    async read() {
+      return decodeOps(Array.from({ length: MAX_CHUNKS }, (_, i) => get(`${OPS_COOKIE}.${i}`)), secret());
+    },
+    async append() {
+      return "Read only.";
+    },
+  };
+}
+
 /** Sign-out: the person's own changes go with the session; messages to others stay for the browser session. */
 export async function clearOps(): Promise<void> {
   const { current } = await readJar();

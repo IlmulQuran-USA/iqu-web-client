@@ -3,7 +3,7 @@ import type { Role } from "../../lib/auth/session.ts";
 import type { BillingAccount, Fund, HelpLevel } from "./billing.ts";
 import type { Family, Student, Teacher } from "./people.ts";
 import type { RegistrationProgram, RegistrationStatus } from "./registrations.ts";
-import type { FamilyProfile, WeekConfirmation } from "./family.ts";
+import type { Attachment, FamilyProfile, HomeworkSubmission, WeekConfirmation } from "./family.ts";
 import type { ClassSession } from "./schedule.ts";
 
 /*
@@ -174,7 +174,11 @@ export type Thread = {
   id: string;
   familyId: string;
   subject: string;
-  messages: { id: string; from: "parent" | "admin"; name: string; at: string; text: string }[];
+  /**
+   * "parent": the account holder's side (a parent, or an adult learner on her own account); "admin": our team.
+   * An attachment is its name, size and type only (portal Batch 4): where the file itself is kept is the live contract's job.
+   */
+  messages: { id: string; from: "parent" | "admin"; name: string; at: string; text: string; attachment?: Attachment | null }[];
   /** Read by the admin up to this message id. */
   readUpTo: string | null;
 };
@@ -245,4 +249,6 @@ export type AdminSnapshot = {
   profiles: FamilyProfile[];
   noticesRead: Record<string, string[]>;
   confirmations: WeekConfirmation[];
+  /** Batch 4: homework an adult learner handed in (text and the file's name only). */
+  homework: HomeworkSubmission[];
 };

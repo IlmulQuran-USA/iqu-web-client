@@ -25,7 +25,10 @@ const EVENTS: { key: NotifyEvent; label: string; hint: string }[] = [
 const nameRule = (v: string) => (v.trim().length > 150 ? "Keep the name under 150 characters." : undefined);
 const phoneRule = (v: string) => (v.replace(/\D/g, "").length < 7 ? "Enter a phone or WhatsApp number with its country code, like +1 (713) 555-0142." : undefined);
 
-export function SettingsForm({ profile, email, zones }: { profile: FamilyProfile; email: string; zones: { value: string; label: string }[] }) {
+/** The adult learner has no Friday check (a parent's): her class notices say only what they cover. */
+const LEARNER_HINTS: Partial<Record<NotifyEvent, string>> = { class_change: "Make-up classes and new times" };
+
+export function SettingsForm({ profile, email, zones, area = "p" }: { profile: FamilyProfile; email: string; zones: { value: string; label: string }[]; area?: "p" | "s" }) {
   const [state, run, pending] = useActionState<FamilyActionState, FormData>(saveProfile, { status: "idle" });
   const [local, setLocal] = useState<{ fields?: Record<string, string>; at?: number }>({});
 
@@ -50,6 +53,7 @@ export function SettingsForm({ profile, email, zones }: { profile: FamilyProfile
 
   return (
     <form action={run} onSubmit={onSubmit} noValidate className="space-y-8">
+      <input type="hidden" name="area" value={area} />
       {summary ? <ErrorSummary fields={summary.fields} message={summary.message} at={summary.at} /> : null}
 
       <fieldset className="space-y-5">
@@ -92,7 +96,7 @@ export function SettingsForm({ profile, email, zones }: { profile: FamilyProfile
               <tr key={e.key} className="border-b border-rule last:border-b-0">
                 <th scope="row" className="py-2 pr-3 align-middle font-normal">
                   <span className="block font-medium text-ink">{e.label}</span>
-                  <span className="block text-ui-sm text-ink-muted">{e.hint}</span>
+                  <span className="block text-ui-sm text-ink-muted">{(area === "s" && LEARNER_HINTS[e.key]) || e.hint}</span>
                 </th>
                 {(["email", "inApp"] as const).map((c) => (
                   <td key={c} className="text-center align-middle">

@@ -2,7 +2,7 @@ import { validateFamilyOp, type FamilyOp } from "../../lib/family/ops.ts";
 import { buildNotices } from "../../lib/family/notices.ts";
 import type { Op } from "../../lib/admin/ops.ts";
 import type { AdminSnapshot } from "../contracts/admin.ts";
-import type { FamilyRepo, FamilySession, FamilyView } from "../contracts/family.ts";
+import type { FamilyRepo, FamilySession, FamilyView, LearnerView } from "../contracts/family.ts";
 import type { AdminRepo, OpStore } from "../contracts/index.ts";
 import type { Dataset } from "./build.ts";
 import { buildProgress } from "./progress.ts";
@@ -20,12 +20,17 @@ import { buildProgress } from "./progress.ts";
 
 const randomId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`).replace(/-/g, "").slice(0, 12);
 
-/** One family's slice of the snapshot. Exported for the role-guard tests. */
-export function familySlice(snap: AdminSnapshot, familyId: string, data: Dataset | null): FamilyView | null {
+/**
+ * One family's slice of the snapshot. Exported for the role-guard tests.
+ * With `only`, the slice is cut to that one student (an adult learner's own
+ * view, Batch 4): her classes, her teacher, her reports, notices worded to
+ * her, and no weekly confirmations.
+ */
+export function familySlice(snap: AdminSnapshot, familyId: string, data: Dataset | null, only?: string): FamilyView | null {
   const family = snap.families.find((f) => f.id === familyId);
   const profile = snap.profiles.find((p) => p.familyId === familyId);
   if (!family || !profile) return null;
-  const children = snap.students.filter((s) => s.familyId === familyId && s.status !== "archived");
+  const children = snap.students.filter((s) => s.familyId === familyId && s.status !== "archived" && (!only || s.id === only));
   const ids = new Set(children.map((c) => c.id));
   const teacherIds = new Set(children.map((c) => c.teacherId).filter(Boolean));
   const teachers = snap.teachers.filter((t) => teacherIds.has(t.id)).map((t) => ({ id: t.id, name: t.name, gender: t.gender }));
@@ -35,11 +40,20 @@ export function familySlice(snap: AdminSnapshot, familyId: string, data: Dataset
     .map((s) => ({ id: s.id, studentId: s.studentId, teacherId: s.teacherId, courseId: s.courseId, startsAt: s.startsAt, minutes: s.minutes, kind: s.kind, state: s.state, status: s.status }));
   const billing = snap.billing.find((b) => b.familyId === familyId) ?? null;
   const threads = snap.threads.filter((t) => t.familyId === familyId);
-  const confirmations = snap.confirmations.filter((c) => c.familyId === familyId);
+  const confirmations = only ? [] : snap.confirmations.filter((c) => c.familyId === familyId);
   const reports = data ? children.flatMap((c) => buildProgress(data, c.id)?.reports ?? []) : [];
   const now = new Date(snap.now);
-  const notices = buildNotices({ now, zone: profile.zone, children, sessions, billing, threads, confirmations, reports, read: snap.noticesRead[familyId] ?? [] });
+  const notices = buildNotices({ now, zone: profile.zone, children, sessions, billing, threads, confirmations, reports, read: snap.noticesRead[familyId] ?? [], self: !!only });
   return { now: snap.now, profile, family, children, teachers, sessions, billing, threads, notices, confirmations };
+}
+
+/** An adult learner's own view (Batch 4): her own account, cut to her own student record. null for anyone who is not an adult learner. */
+export function learnerSlice(snap: AdminSnapshot, studentId: string, data: Dataset | null): LearnerView | null {
+  const student = snap.students.find((s) => s.id === studentId && s.adult && s.status !== "archived");
+  if (!student) return null;
+  const view = familySlice(snap, student.familyId, data, student.id);
+  if (!view) return null;
+  return { ...view, student, submissions: snap.homework.filter((h) => h.studentId === student.id && h.familyId === student.familyId) };
 }
 
 export function createMockFamily(admin: AdminRepo, store: OpStore, clock: () => Date, data: () => Dataset): FamilyRepo {
@@ -47,11 +61,16 @@ export function createMockFamily(admin: AdminRepo, store: OpStore, clock: () => 
     async view(familyId) {
       return familySlice(await admin.snapshot(), familyId, data());
     },
+    async learner(studentId) {
+      return learnerSlice(await admin.snapshot(), studentId, data());
+    },
     async apply(body, actor) {
       const snap = await admin.snapshot();
       const error = validateFamilyOp(body, snap, actor);
       if (error) return { ok: false, error };
-      const op = { ...body, id: randomId(), at: clock().toISOString(), actor: actor.name, roles: ["parent"] } as FamilyOp;
+      // Homework is handed in only for an item her teacher set and that is still due (progress: SOURCE PENDING).
+      if (body.k === "learner.homework" && !buildProgress(data(), body.studentId)?.homework.some((h) => h.id === body.homeworkId && h.status === "due")) return { ok: false, error: "This homework is not available." };
+      const op = { ...body, id: randomId(), at: clock().toISOString(), actor: actor.name, roles: [actor.role === "student" ? "student" : "parent"] } as FamilyOp;
       const saved = await store.append(op as unknown as Op);
       return saved === true ? { ok: true, id: op.id } : { ok: false, error: saved };
     },

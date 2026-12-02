@@ -1,11 +1,12 @@
-import { ArrowRight, CircleAlert, HeartHandshake, Info, TriangleAlert, type LucideIcon } from "lucide-react";
+import { ArrowRight, CircleAlert, HeartHandshake, Info, Lock, Paperclip, TriangleAlert, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AttendanceStatusBadge } from "@/components/portal/AttendanceStatusBadge";
 import { shortDayIn, timeWithZone } from "@/components/portal/format";
 import { ButtonLink } from "@/components/ui/Button";
-import type { FamilySession } from "@/data/contracts/family";
+import type { Attachment, FamilySession } from "@/data/contracts/family";
 import type { Fund } from "@/data/contracts/billing";
+import { attachmentLabel } from "@/lib/family/attachments";
 import { fundLabel, type BillingNotice } from "@/lib/family/billing";
 import { cn } from "@/lib/cn";
 
@@ -110,17 +111,49 @@ export function ClassRow({ s, zone, label, action }: { s: FamilySession; zone: s
   );
 }
 
+const JOIN_PREVIEW: { key: string; label: string }[] = [
+  { key: "", label: "As it is now" },
+  { key: "disabled", label: "Before Join opens" },
+  { key: "armed", label: "10 minutes before" },
+  { key: "live", label: "In progress" },
+  { key: "ended", label: "After the class" },
+];
+
+/** Preview only (mock data): see the Join button in each of its states, like the billing states switch. */
+export function JoinPreviewSwitch({ path, current, who }: { path: string; current: string | null; who: "Students" | "Families" }) {
+  return (
+    <nav aria-label="Preview the Join button" className="space-y-2 print:hidden">
+      <PreviewNote>Preview only: see the next class’s Join button as it looks at other times. {who} never see this.</PreviewNote>
+      <ul className="flex flex-wrap gap-2">
+        {JOIN_PREVIEW.map(({ key, label }) => (
+          <li key={key || "now"}>
+            <Link
+              href={key ? `${path}?join=${key}` : path}
+              aria-current={(current ?? "") === key ? "page" : undefined}
+              className={cn("inline-flex min-h-11 items-center rounded-pill border px-4 text-ui font-medium", (current ?? "") === key ? "border-ink bg-tint text-ink" : "border-rule text-ink-body hov:border-ink")}
+            >
+              {label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
 /** A fully funded child: a card, never a $0 line (spec §7D.3, PRODUCT principle 3). */
-export function ScholarshipCard({ name, course, fund, compact = false }: { name: string; course: string; fund: Fund | null; compact?: boolean }) {
+export function ScholarshipCard({ name, course, fund, compact = false, self = false }: { name: string; course: string; fund: Fund | null; compact?: boolean; self?: boolean }) {
+  const whose = self ? "Your" : `${name}’s`;
   return (
     <div className="flex gap-3 rounded-card bg-tint p-4 sm:p-5">
       <HeartHandshake aria-hidden="true" strokeWidth={1.5} className="mt-0.5 size-6 shrink-0 text-accent-strong" />
       <div className="min-w-0">
         <p className="font-medium text-ink">
-          {name}’s {fund === "zakat" ? "Zakat scholarship" : "scholarship"}
+          {whose} {fund === "zakat" ? "Zakat scholarship" : "scholarship"}
         </p>
         <p className="mt-1 text-ui text-ink-body">
-          {name}’s {course} classes are fully funded by {fundLabel(fund)}. There is nothing to pay{compact ? "." : ", and nothing about this changes your child’s place or classes."}
+          {whose} {course} classes are fully funded by {fundLabel(fund)}. There is nothing to pay
+          {compact ? "." : self ? ", and nothing about this changes your place or your classes." : ", and nothing about this changes your child’s place or classes."}
         </p>
         {compact ? null : <p className="mt-2 text-ui text-ink-muted">Generous donors make this possible. If your situation changes, just let us know.</p>}
       </div>
@@ -180,6 +213,37 @@ export function Fact({ label, children }: { label: string; children: ReactNode }
       <dt className="text-ui text-ink-muted">{label}</dt>
       <dd className="mt-0.5 text-body text-ink">{children}</dd>
     </div>
+  );
+}
+
+/**
+ * A system fact (spec §7C.3 ReadOnlyFact): surface-2, no border, no focus
+ * ring, a small system glyph; never a disabled input. For a <dl>.
+ */
+export function ReadOnlyFact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="rounded-card bg-surface-2 px-4 py-3">
+      <dt className="flex items-center gap-1.5 text-ui text-ink-muted">
+        <Lock aria-hidden="true" strokeWidth={1.5} className="size-3.5 shrink-0" />
+        {label}
+      </dt>
+      <dd className="mt-1 text-body text-ink">{children}</dd>
+    </div>
+  );
+}
+
+/** An attached file: its name, kind and size. On the preview the file itself was never uploaded, and the line says so. */
+export function AttachmentLine({ file, preview }: { file: Attachment | null | undefined; preview: boolean }) {
+  if (!file) return null;
+  return (
+    <p className="mt-2 flex items-start gap-1.5 text-ui break-words text-ink-body">
+      <Paperclip aria-hidden="true" strokeWidth={1.5} className="mt-0.5 size-4 shrink-0 text-ink-muted" />
+      <span>
+        <span className="sr-only">Attachment: </span>
+        {attachmentLabel(file)}
+        {preview ? <span className="text-ink-muted"> · preview: the file itself was not uploaded</span> : null}
+      </span>
+    </p>
   );
 }
 

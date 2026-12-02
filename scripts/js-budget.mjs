@@ -68,13 +68,24 @@ const LAST_MONTH = (() => {
 const PORTAL_PAGES = [
   { path: "/login", account: null, budget: PORTAL_KB },
   { path: "/forgot-password", account: null, budget: PORTAL_KB },
-  { path: "/s/overview", account: { sub: "acc-student", email: "student@ilmulquranus.org", name: "Farhana Karim", roles: ["student"] }, budget: PORTAL_KB },
   // The family portal (Batch 3): every parent route, signed in as parent@. Detail pages use last month's report and receipt.
   ...[
     "/p/overview", "/p/children/s-yusuf", "/p/children/s-maryam", "/p/attendance", "/p/billing", "/p/billing?state=past_due",
     "/p/billing/pay?state=unpaid", "/p/billing/payment-method", `/p/billing/receipts/pay-f-siddiqui-${LAST_MONTH}`, "/p/messages",
     "/p/messages/new", "/p/messages/th-1", "/p/reports", `/p/reports/rp-s-yusuf-${LAST_MONTH}`, "/p/notifications", "/p/settings", "/p/help",
   ].map((path) => ({ path, account: { sub: "acc-parent", email: "parent@ilmulquranus.org", name: "Amina Siddiqui", roles: ["parent"] }, budget: PORTAL_KB })),
+  // The student portal (Batch 4): every route, signed in as student@. A class and a conversation have ids that move
+  // with the date, so they are read from the page that links to them (`from` + `pick`).
+  ...[
+    "/s/overview", "/s/overview?join=armed", "/s/course", "/s/schedule", "/s/schedule?view=month", "/s/schedule/reschedule",
+    { path: "/s/classroom/*", from: "/s/schedule", pick: /href="(\/s\/classroom\/[^"?#]+)"/ },
+    { path: "/s/classroom/*?join=ended", from: "/s/schedule#recent", pick: /href="\/s\/messages\/new\?class=([^"&#]+)"/, as: (id) => `/s/classroom/${id}` },
+    "/s/progress", "/s/homework", "/s/homework?tab=reviewed", "/s/reports", `/s/reports/rp-s-farhana-${LAST_MONTH}`, "/s/certificates",
+    "/s/certificates/ct-s-farhana-1", "/s/billing", "/s/billing?state=past_due", "/s/billing/pay?state=unpaid", "/s/billing/payment-method",
+    `/s/billing/receipts/pay-f-karim-${LAST_MONTH}`, "/s/messages", "/s/messages/new",
+    { path: "/s/messages/*", from: "/s/messages", pick: /href="(\/s\/messages\/th-[^"?#]+)"/ },
+    "/s/feedback", "/s/notifications", "/s/settings", "/s/help",
+  ].map((p) => ({ ...(typeof p === "string" ? { path: p } : p), account: { sub: "acc-student", email: "student@ilmulquranus.org", name: "Farhana Karim", roles: ["student"] }, budget: PORTAL_KB })),
   // The Friday confirmation, signed out (the email's link without a token shows "Please sign in").
   { path: "/p/confirm/2026-W48", account: null, budget: PORTAL_KB },
   { path: "/t/today", account: { sub: "acc-teacher", email: "teacher@ilmulquranus.org", name: "Hafez Imran Chowdhury", roles: ["teacher"] }, budget: PORTAL_KB },
@@ -235,13 +246,24 @@ try {
   else {
     for (const p of PORTAL_PAGES) {
       const headers = p.account ? { cookie: `iqu_preview_session=${previewToken(p.account, secret)}` } : {};
-      const res = await fetch(server.base + p.path, { redirect: "manual", headers });
+      let path = p.path;
+      if (p.from) {
+        // An id that moves with the date: read from the page that links to it.
+        const found = p.pick.exec(await (await fetch(server.base + p.from, { redirect: "manual", headers })).text())?.[1];
+        if (!found) {
+          portalResults.push({ route: p.path, status: 0, scripts: [], bytes: 0, budget: p.budget });
+          continue;
+        }
+        const query = p.path.includes("?") ? p.path.slice(p.path.indexOf("?")) : "";
+        path = (p.as ? p.as(found) : found) + query;
+      }
+      const res = await fetch(server.base + path, { redirect: "manual", headers });
       if (res.status === 404) {
         portalNote = "Portal closed on this build (404): not measured.";
         break;
       }
       const scripts = scriptsOf(await res.text());
-      portalResults.push({ route: p.path, status: res.status, scripts, bytes: scripts.reduce((sum, src) => sum + gzipSize(src), 0), budget: p.budget });
+      portalResults.push({ route: path, status: res.status, scripts, bytes: scripts.reduce((sum, src) => sum + gzipSize(src), 0), budget: p.budget });
     }
   }
 } finally {

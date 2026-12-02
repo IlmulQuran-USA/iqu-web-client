@@ -1,5 +1,6 @@
 import {
   Activity,
+  Award,
   BarChart3,
   Bell,
   BookOpen,
@@ -22,11 +23,13 @@ import {
   Menu,
   MessageSquare,
   MoreHorizontal,
+  NotebookPen,
   NotebookText,
   MessagesSquare,
   ScrollText,
   Settings,
   TicketPercent,
+  TrendingUp,
   UserPlus,
   Users,
   Wallet,
@@ -95,7 +98,21 @@ export const AREA_NAV: Record<Area, NavItem[]> = {
     { label: "Notifications", href: "/p/notifications", icon: Bell },
     { label: "Settings", href: "/p/settings", icon: Settings },
   ],
-  s: [{ label: "Overview", href: "/s/overview", icon: LayoutDashboard }],
+  // The adult learner (Batch 4): the plan's phone tabs (Overview, Schedule, Progress, Homework); the rest under More.
+  s: [
+    { label: "Overview", href: "/s/overview", icon: LayoutDashboard, tab: true, group: "Learning" },
+    { label: "Schedule", href: "/s/schedule", icon: CalendarDays, tab: true, group: "Learning" },
+    { label: "Course and teacher", href: "/s/course", icon: BookOpen, group: "Learning" },
+    { label: "Progress", href: "/s/progress", icon: TrendingUp, tab: true, group: "Learning" },
+    { label: "Homework", href: "/s/homework", icon: NotebookPen, tab: true, group: "Learning" },
+    { label: "Reports", href: "/s/reports", icon: NotebookText, group: "Learning" },
+    { label: "Certificates", href: "/s/certificates", icon: Award, group: "Learning" },
+    { label: "Messages", href: "/s/messages", icon: MessageSquare, group: "Your account" },
+    { label: "Billing", href: "/s/billing", icon: Wallet, group: "Your account" },
+    { label: "Feedback", href: "/s/feedback", icon: MessagesSquare, group: "Your account" },
+    { label: "Notifications", href: "/s/notifications", icon: Bell, group: "Your account" },
+    { label: "Settings", href: "/s/settings", icon: Settings, group: "Your account" },
+  ],
 };
 
 export const AREA_NAME: Record<Area, string> = { a: "Admin", t: "Teacher portal", p: "Parent portal", s: "Student portal" };
@@ -130,7 +147,7 @@ export function AppShell({
   const moreItems = marked.length ? nav.filter((i) => !i.tab) : [];
   const tabs = tabItems.length > 0;
   const menu = !tabs && nav.length > 5;
-  const help = area === "p" ? "/p/help" : "/faq";
+  const help = area === "p" ? "/p/help" : area === "s" ? "/s/help" : "/faq";
   return (
     <div className="min-h-dvh bg-paper lg:grid lg:grid-cols-[16.5rem_1fr]">
       <a

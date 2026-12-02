@@ -4,6 +4,7 @@ import { adminContext, AdminShell, adminMeta, flatParams, type SearchParams } fr
 import { when } from "@/components/admin/format";
 import { PageHeader } from "@/components/admin/Panel";
 import { StatusChip } from "@/components/admin/StatusChip";
+import { AttachmentLine } from "@/components/family/ui";
 import { cn } from "@/lib/cn";
 
 /*
@@ -27,7 +28,7 @@ export default async function MessagesPage({ searchParams }: SearchParams) {
 
   return (
     <AdminShell ctx={ctx} title="Messages" current="/a/messages">
-      <PageHeader title="Messages" lead="Messages from parents. We aim to reply within 2 working days." />
+      <PageHeader title="Messages" lead="Messages from parents and adult learners. We aim to reply within 2 working days." />
       {threads.length === 0 ? (
         <p className="rounded-card border border-rule px-6 py-12 text-center text-body text-ink-body">No messages yet.</p>
       ) : (
@@ -69,6 +70,7 @@ export default async function MessagesPage({ searchParams }: SearchParams) {
                       {m.name} · {when(m.at)}
                     </p>
                     <p className="mt-1 text-body whitespace-pre-wrap text-ink">{m.text}</p>
+                    <AttachmentLine file={m.attachment} preview={ctx.preview} />
                   </li>
                 ))}
               </ol>

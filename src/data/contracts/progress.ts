@@ -8,6 +8,11 @@
  * progress comes from is not decided: the /classformat posts, the per-teacher
  * Sheets, or admin entry. The mock invents it; the live adapter throws until
  * the owner decides. Pages read it only through this contract.
+ *
+ * Batch 4 adds the student portal's milestones and certificates here, and
+ * homework an adult learner hands in (src/data/contracts/family.ts
+ * HomeworkSubmission). Who receives a handed-in answer in the live system
+ * (her teacher in Telegram, or our team) is part of the same open question.
  */
 
 export type ProgressTrack = {
@@ -38,6 +43,24 @@ export type MonthlyReport = {
   teacher: string;
 };
 
+/** A course certificate (Batch 4, spec §7D.3 Certificates): earned, or locked with what it takes and how far along she is. */
+export type Certificate = {
+  id: string;
+  title: string;
+  /** What it takes, in plain words. */
+  criteria: string;
+  status: "earned" | "locked";
+  /** YYYY-MM-DD, earned only. */
+  earnedOn: string | null;
+  /** Locked only: how far along, e.g. 23 of 37 surahs. */
+  progress: { done: number; of: number; unit: string } | null;
+  /** Who signed it (earned) or checks it (locked). */
+  teacher: string;
+};
+
+/** A step reached in the course (Batch 4, the milestone timeline): YYYY-MM-DD and what was reached. */
+export type Milestone = { on: string; title: string };
+
 export type StudentProgress = {
   studentId: string;
   tracks: ProgressTrack[];
@@ -46,6 +69,9 @@ export type StudentProgress = {
   remarks: Remark[];
   homework: Homework[];
   reports: MonthlyReport[];
+  /** Batch 4 (the student portal): oldest first. Empty when there is nothing to show yet. */
+  milestones: Milestone[];
+  certificates: Certificate[];
 };
 
 export interface ProgressRepo {

@@ -4,6 +4,7 @@ import { startTransition, useActionState, useEffect, useRef, useState, type Form
 import { sendMessage, sendReply, type FamilyActionState } from "@/app/actions/family";
 import { Button } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/TextField";
+import { Attach } from "./Attach";
 import { ErrorSummary, Saved, Select, TextArea } from "./fields";
 
 /*
@@ -17,7 +18,7 @@ import { ErrorSummary, Saved, Select, TextArea } from "./fields";
 const textRule = (v: string) => (v.trim().length > 2000 ? "Keep your message under 2,000 characters." : undefined);
 const subjectRule = (v: string) => (v.trim().length > 120 ? "Keep the subject under 120 characters." : undefined);
 
-function useSubmit(action: (prev: FamilyActionState, form: FormData) => Promise<FamilyActionState>) {
+export function useSubmit(action: (prev: FamilyActionState, form: FormData) => Promise<FamilyActionState>) {
   const [state, run, pending] = useActionState<FamilyActionState, FormData>(action, { status: "idle" });
   const [local, setLocal] = useState<{ fields?: Record<string, string>; at?: number }>({});
   function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -41,11 +42,26 @@ function useSubmit(action: (prev: FamilyActionState, form: FormData) => Promise<
   return { state, run, pending, onSubmit, summary };
 }
 
-export function MessageForm({ kids, child, subject, text }: { kids: { id: string; firstName: string }[]; child?: string; subject?: string; text?: string }) {
+export function MessageForm({
+  kids,
+  child,
+  subject,
+  text,
+  area = "p",
+  preview,
+}: {
+  kids: { id: string; firstName: string }[];
+  child?: string;
+  subject?: string;
+  text?: string;
+  area?: "p" | "s";
+  preview: boolean;
+}) {
   const { state, run, pending, onSubmit, summary } = useSubmit(sendMessage);
   const errors = summary?.fields ?? {};
   return (
     <form action={run} onSubmit={onSubmit} noValidate className="space-y-5">
+      <input type="hidden" name="area" value={area} />
       {summary ? <ErrorSummary fields={summary.fields} message={"message" in summary ? summary.message : undefined} at={summary.at} /> : null}
       {kids.length ? (
         <Select id="f-studentId" name="studentId" label="About" defaultValue={child ?? ""} optional error={errors.studentId}>
@@ -59,17 +75,18 @@ export function MessageForm({ kids, child, subject, text }: { kids: { id: string
       ) : null}
       <TextField id="f-subject" name="subject" label="Subject" defaultValue={subject} maxLength={120} autoComplete="off" validate={subjectRule} error={errors.subject} data-required="Give your message a short subject." />
       <TextArea id="f-text" name="text" label="Your message" defaultValue={text} rows={6} maxLength={2000} hint="Our team replies within 2 working days. For anything urgent, call or WhatsApp us (the numbers are on the Help page)." validate={textRule} error={errors.text} data-required="Write your message." />
+      <Attach id="f-file" preview={preview} error={errors.file} />
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" loading={pending} loadingLabel="Sending">
           Send message
         </Button>
-        {state.status === "ok" ? <Saved>{state.message}</Saved> : null}
+        <div aria-live="polite">{state.status === "ok" ? <Saved>{state.message}</Saved> : null}</div>
       </div>
     </form>
   );
 }
 
-export function ReplyForm({ threadId }: { threadId: string }) {
+export function ReplyForm({ threadId, area = "p", preview }: { threadId: string; area?: "p" | "s"; preview: boolean }) {
   const { state, run, pending, onSubmit, summary } = useSubmit(sendReply);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => {
@@ -78,8 +95,10 @@ export function ReplyForm({ threadId }: { threadId: string }) {
   return (
     <form ref={ref} action={run} onSubmit={onSubmit} noValidate className="space-y-4">
       <input type="hidden" name="threadId" value={threadId} />
+      <input type="hidden" name="area" value={area} />
       {summary ? <ErrorSummary fields={summary.fields} message={"message" in summary ? summary.message : undefined} at={summary.at} /> : null}
       <TextArea id="f-text" name="text" label="Your reply" rows={4} maxLength={2000} validate={textRule} error={summary?.fields?.text} data-required="Write your reply." />
+      <Attach id="f-file" preview={preview} error={summary?.fields?.file} />
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" loading={pending} loadingLabel="Sending">
           Send reply

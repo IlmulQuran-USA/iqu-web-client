@@ -324,6 +324,24 @@ export function buildAdmin(d: Dataset, now: Date): AdminSnapshot {
       ],
       readUpTo: "m2",
     },
+    // The student account (Batch 4): an adult learner writes to the team herself.
+    {
+      id: "th-5",
+      familyId: "f-karim",
+      subject: "A word list for Al-Baqarah",
+      messages: [
+        {
+          id: "m1",
+          from: "parent",
+          name: "Farhana Karim",
+          at: at(addDays(anchor, -9), "00:15"),
+          text: "As-salamu alaykum. Is there a list of the new words for Al-Baqarah 2:1–39 I could revise from? I attached the notes I made so far.",
+          attachment: { name: "baqarah-words.pdf", size: 184_320, type: "application/pdf" },
+        },
+        { id: "m2", from: "admin", name: "Preview Admin", at: at(addDays(anchor, -8), "14:40"), text: "Wa alaykum as-salam, Farhana. Your teacher will bring a word list to your next class, in sha Allah. Your notes are a good start." },
+      ],
+      readUpTo: "m2",
+    },
     {
       id: "th-2",
       familyId: "f-02",
@@ -449,6 +467,7 @@ export function buildAdmin(d: Dataset, now: Date): AdminSnapshot {
     // Amina has read the team's earlier replies; a reply sent in this session shows as new.
     noticesRead: { "f-siddiqui": ["n-msg-th-1-m2", "n-msg-th-4-m2"] },
     confirmations,
+    homework: [],
   };
 }
 

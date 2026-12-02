@@ -240,8 +240,8 @@ export const progressSection = {
       "Sabaq, Sabqi and Manzil after every Hifz class.",
       "The next class, in your own time zone.",
     ],
-    desktop: { src: "/images/home/parent-dashboard-desktop-v2.webp", width: 2560, height: 1600 },
-    phone: { src: "/images/home/parent-dashboard-phone-v2.webp", width: 1179, height: 2556 },
+    desktop: { src: "/images/home/parent-dashboard-desktop-v3.webp", width: 2560, height: 1600 },
+    phone: { src: "/images/home/parent-dashboard-phone-v3.webp", width: 1179, height: 2556 },
     report: { label: "See a sample report", href: "/preview/sample-report" },
   },
 } as const;

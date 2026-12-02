@@ -11,13 +11,15 @@ import { createMockProgress } from "./progress.ts";
  * clock); everything else is the same all day.
  */
 
+// One data set per minute for every source in this process (the proxy builds a source per request).
+let shared: { minute: number; data: Dataset } | null = null;
+
 export function createMockSource(clock: () => Date = () => new Date(), store: OpStore = memoryStore()): DataSource {
-  let cache: { minute: number; data: Dataset } | null = null;
   const data = () => {
     const now = clock();
     const minute = Math.floor(now.getTime() / 60_000);
-    if (!cache || cache.minute !== minute) cache = { minute, data: buildDataset(now) };
-    return cache.data;
+    if (!shared || shared.minute !== minute) shared = { minute, data: buildDataset(now) };
+    return shared.data;
   };
   const admin = createMockAdmin(() => ({ data: data(), now: clock() }), store);
   const byStart = (from: Date, to: Date) => (s: { startsAt: string }) => s.startsAt >= from.toISOString() && s.startsAt < to.toISOString();
@@ -41,6 +43,8 @@ export function createMockSource(clock: () => Date = () => new Date(), store: Op
       forStudent: async (studentId, from, to) => data().sessions.filter((s) => s.studentId === studentId).filter(byStart(from, to)),
       forTeacher: async (teacherId, from, to) => data().sessions.filter((s) => s.teacherId === teacherId).filter(byStart(from, to)),
       between: async (from, to) => data().sessions.filter(byStart(from, to)),
+      // No real meetings on the preview: the join flow stops at "this step is being set up".
+      meetingLink: async () => null,
     },
     billing: {
       forFamily: async (familyId) => data().billing.find((b) => b.familyId === familyId) ?? null,

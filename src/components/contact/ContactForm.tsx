@@ -108,8 +108,18 @@ export function ContactForm() {
   const blurred = blur.of === state ? blur.errors : {};
   // A field checked since the last submit shows its own result, even "no error"; otherwise the server's.
   const errorOf = (name: ContactField) => (name in blurred ? blurred[name] : server[name]);
-  const check = (name: ContactField, value: string) =>
-    setBlur((b) => ({ of: state, errors: { ...(b.of === state ? b.errors : {}), [name]: value.trim() ? checks[name](value) : undefined } }));
+  const setOne = (name: ContactField, error: string | undefined) => setBlur((b) => ({ of: state, errors: { ...(b.of === state ? b.errors : {}), [name]: error } }));
+  // A choice (the topic) is checked as it is made.
+  const check = (name: ContactField, value: string) => setOne(name, value.trim() ? checks[name](value) : undefined);
+  // Leaving a field may add an error; only changing its value takes one away. An error that vanished on
+  // blur would move the Send button while it is being pressed, and the press would land on nothing.
+  const flag = (name: ContactField, value: string) => {
+    const error = value.trim() ? checks[name](value) : undefined;
+    if (error) setOne(name, error);
+  };
+  const unflag = (name: ContactField) => {
+    if (errorOf(name)) setOne(name, undefined);
+  };
   // Summary links put the cursor in the field (a bare #anchor only scrolls), with its label in view.
   const goTo = (name: ContactField) => (e: React.MouseEvent) => {
     e.preventDefault();
@@ -203,7 +213,7 @@ export function ContactForm() {
               defaultValue={v.topic}
               aria-invalid={invalid || undefined}
               aria-describedby={describedBy}
-              onBlur={(e) => check("topic", e.currentTarget.value)}
+              onBlur={(e) => flag("topic", e.currentTarget.value)}
               onChange={(e) => check("topic", e.currentTarget.value)}
               className={cn(control(invalid), "min-h-12 appearance-none pr-10")}
             >
@@ -232,8 +242,11 @@ export function ContactForm() {
               defaultValue={v.message}
               aria-invalid={invalid || undefined}
               aria-describedby={[describedBy, length > MESSAGE_MAX - 400 ? `${id}-count` : null].filter(Boolean).join(" ") || undefined}
-              onBlur={(e) => check("message", e.currentTarget.value)}
-              onInput={(e) => setLength(e.currentTarget.value.length)}
+              onBlur={(e) => flag("message", e.currentTarget.value)}
+              onInput={(e) => {
+                setLength(e.currentTarget.value.length);
+                unflag("message");
+              }}
               className={cn(control(invalid), "min-h-36 resize-y")}
             />
             {length > MESSAGE_MAX - 400 ? (

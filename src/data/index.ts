@@ -1,6 +1,6 @@
 import { cookieOpStore } from "../lib/admin/op-store.ts";
 import { portalData } from "../lib/site-env.ts";
-import type { DataSource } from "./contracts/index.ts";
+import type { DataSource, OpStore } from "./contracts/index.ts";
 import { createLiveSource } from "./live/index.ts";
 import { createMockSource } from "./mock/index.ts";
 
@@ -25,6 +25,13 @@ export function getData(env: Record<string, string | undefined> = process.env): 
   if (mode === "mock") return (mock ??= createMockSource(() => new Date(), cookieOpStore));
   if (mode === "live") return (live ??= createLiveSource());
   throw new Error("The portal is off on this site (PORTAL_DATA).");
+}
+
+/** The same data with the session's changes read from another store: the proxy passes the request's cookies (src/lib/admin/op-store.ts requestOpStore). */
+export function getDataWith(store: OpStore, env: Record<string, string | undefined> = process.env): DataSource {
+  const mode = portalData(env);
+  if (mode === "mock") return createMockSource(() => new Date(), store);
+  return getData(env);
 }
 
 export type * from "./contracts/index.ts";

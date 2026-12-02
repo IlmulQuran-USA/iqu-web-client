@@ -12,6 +12,9 @@ import type { Dataset } from "./build.ts";
  * or charged.
  */
 
+// The base snapshot of one data set, shared by every source built over it (the proxy builds a source per request).
+const baseOf = new WeakMap<Dataset, AdminSnapshot>();
+
 const randomId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`).replace(/-/g, "").slice(0, 12);
 
 export function createMockAdmin(dataset: () => { data: Dataset; now: Date }, store: OpStore): AdminRepo {
@@ -19,7 +22,11 @@ export function createMockAdmin(dataset: () => { data: Dataset; now: Date }, sto
   const baseSnapshot = () => {
     const { data, now } = dataset();
     const minute = Math.floor(now.getTime() / 60_000);
-    if (!base || base.minute !== minute) base = { minute, snap: buildAdmin(data, now) };
+    if (!base || base.minute !== minute) {
+      let snap = baseOf.get(data);
+      if (!snap) baseOf.set(data, (snap = buildAdmin(data, now)));
+      base = { minute, snap };
+    }
     return base.snap;
   };
 

@@ -27,6 +27,8 @@ const PORTAL_FILES = [
   // The family portal (Batch 3).
   "src/app/actions/family.ts",
   "src/components/family/**",
+  // The student portal and the Join button (Batch 4).
+  "src/app/actions/join.ts",
 ];
 
 const eslintConfig = defineConfig([

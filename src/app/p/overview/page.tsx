@@ -2,11 +2,15 @@ import { CircleAlert } from "lucide-react";
 import Link from "next/link";
 import { courseById } from "@/content/pricing";
 import { familyContext, familyMeta, FamilyShell } from "@/components/family/context";
-import { WeekStrip } from "@/components/family/learning";
+import { MonthCalendar, StatusLegend, WeekStrip } from "@/components/family/learning";
+import { NextClassCard } from "@/components/family/NextClassCard";
 import { EnrollSibling } from "@/components/family/small-forms";
-import { BillingNoticeBox, ChildSwitcher, MoreLink, ScholarshipCard, Section } from "@/components/family/ui";
+import { BillingNoticeBox, ChildSwitcher, JoinPreviewSwitch, MoreLink, ScholarshipCard, Section } from "@/components/family/ui";
 import { hijriIn, longDateIn, shortDayIn, timeWithZone } from "@/components/portal/format";
+import type { FamilySession } from "@/data/contracts/family";
 import { dayText, familyBilling, helpText, monthLong, usd } from "@/lib/family/billing";
+import { previewJoinState } from "@/lib/family/join";
+import { nextClass } from "@/lib/family/learner";
 import { siblingSeed } from "@/lib/family/sibling";
 import { attentionItems, monthStats, ymdIn } from "@/lib/family/view";
 
@@ -25,10 +29,13 @@ import { attentionItems, monthStats, ymdIn } from "@/lib/family/view";
 export const instant = false;
 export const metadata = familyMeta("Overview", "/p/overview", "Your children’s classes, attendance, progress and billing.");
 
-export default async function ParentOverviewPage() {
+export default async function ParentOverviewPage({ searchParams }: PageProps<"/p/overview">) {
   const ctx = await familyContext("/p/overview");
   const { view, zone, data } = ctx;
   const now = new Date(view.now);
+  // The preview's ?join= state applies to the family's soonest class only (one filled button per view).
+  const forced = previewJoinState((await searchParams).join, ctx.preview);
+  const soonest = nextClass(view.sessions, now.getTime());
   const today = ymdIn(zone, now);
   const month = today.slice(0, 7);
   const progress = await Promise.all(view.children.map((c) => data.progress.forStudent(c.id)));
@@ -37,6 +44,7 @@ export default async function ParentOverviewPage() {
   if (bill?.notice && bill.notice.tone === "danger") items.unshift({ id: "billing", text: bill.notice.title + ".", href: "/p/billing", link: "See what to do" });
   const teacher = (id: string | null) => view.teachers.find((t) => t.id === id)?.name ?? null;
   const firstName = view.profile.guardianName.split(" ")[0];
+  const monthSeen = [...new Set(view.sessions.filter((s) => ymdIn(zone, new Date(s.startsAt)).startsWith(month)).map((s) => s.status).filter(Boolean))] as NonNullable<FamilySession["status"]>[];
   const reports = progress
     .flatMap((p) => p?.reports ?? [])
     .sort((a, b) => b.month.localeCompare(a.month))
@@ -75,7 +83,7 @@ export default async function ParentOverviewPage() {
         <div className="grid gap-6 lg:grid-cols-2">
           {view.children.map((child, i) => {
             const mine = view.sessions.filter((s) => s.studentId === child.id);
-            const next = mine.find((s) => s.state !== "ended");
+            const next = nextClass(mine, now.getTime());
             const stats = monthStats(mine, month, zone);
             const p = progress[i];
             const course = child.courseId ? courseById(child.courseId).label : "Weekend Ilm Program";
@@ -92,15 +100,25 @@ export default async function ParentOverviewPage() {
                 </p>
                 {child.status === "left" ? <p className="mt-2 text-ui text-ink-muted">Classes have ended. Their reports and receipts stay here.</p> : null}
 
-                <div className="mt-4 rounded-card bg-surface-2 p-4">
-                  <p className="text-ui text-ink-muted">Next class</p>
+                <div className="mt-4">
                   {next ? (
-                    <p className="mt-1 font-medium text-ink tabular-nums">
-                      {next.state === "in_progress" ? "In class now" : shortDayIn(new Date(next.startsAt), zone)} · {timeWithZone(new Date(next.startsAt), zone)} · {next.minutes} min
-                      {next.kind === "makeup" ? " · make-up class" : ""}
-                    </p>
+                    <NextClassCard
+                      session={next}
+                      zone={zone}
+                      now={now}
+                      course={course}
+                      teacher={teacher(child.teacherId)}
+                      forced={next.id === soonest?.id ? forced : null}
+                      who={`${child.firstName}’s`}
+                      headingId={`next-${child.id}`}
+                      heading={`${child.firstName}’s next class`}
+                      compact
+                    />
                   ) : (
-                    <p className="mt-1 text-ink-body">No class in the next two weeks.</p>
+                    <div className="rounded-card bg-surface-2 p-4">
+                      <p className="text-ui text-ink-muted">Next class</p>
+                      <p className="mt-1 text-ink-body">No class in the next two weeks.</p>
+                    </div>
                   )}
                 </div>
 
@@ -139,6 +157,31 @@ export default async function ParentOverviewPage() {
           })}
         </div>
 
+        {ctx.preview && soonest ? <JoinPreviewSwitch path="/p/overview" current={forced} who="Families" /> : null}
+
+        {view.children.length ? (
+          <Section title={`${monthLong(month)} at a glance`} id="month" actions={<MoreLink href="/p/attendance">Attendance</MoreLink>}>
+            <div className="grid gap-6 lg:grid-cols-2">
+              {view.children.map((child) => (
+                <div key={child.id}>
+                  <h3 className="font-sans text-body font-medium text-ink">{child.firstName}</h3>
+                  <div className="mt-2">
+                    <MonthCalendar month={month} sessions={view.sessions.filter((s) => s.studentId === child.id)} zone={zone} today={today} caption={`${child.firstName}’s classes in ${monthLong(month)}`} />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="mt-4 space-y-2">
+              <StatusLegend only={monthSeen} />
+              <p className="flex items-center gap-1.5 text-ui-sm text-ink-body">
+                <span aria-hidden="true" className="inline-flex size-5 rounded-pill border border-dashed border-field-border" />
+                Upcoming, or being checked
+              </p>
+              <p className="text-ui text-ink-muted">A class the teacher missed, or that was not held, is never counted against your child.</p>
+            </div>
+          </Section>
+        ) : null}
+
         {reports.length ? (
           <Section title="Latest reports" id="reports" actions={<MoreLink href="/p/reports">All reports</MoreLink>}>
             <ul className="divide-y divide-rule">
@@ -170,7 +213,8 @@ export default async function ParentOverviewPage() {
                           <span className="text-ink-body"> · {l.course}</span>
                           {l.help ? (
                             <span className="block text-ui text-ink-muted">
-                              {helpText(l.help)} · {usd(l.fullCents)} → {usd(l.monthlyCents)}
+                              {helpText(l.help)} · {usd(l.fullCents)} <span aria-hidden="true">→</span>
+                              <span className="sr-only">, now</span> {usd(l.monthlyCents)}
                             </span>
                           ) : null}
                         </span>

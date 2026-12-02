@@ -9,10 +9,11 @@ import { Saved } from "./fields";
 
 /* Two small family actions (portal Batch 3). */
 
-export function MarkAllRead({ disabled }: { disabled: boolean }) {
-  const [state, run, pending] = useActionState<FamilyActionState>(markAllRead, { status: "idle" });
+export function MarkAllRead({ disabled, area = "p" }: { disabled: boolean; area?: "p" | "s" }) {
+  const [state, run, pending] = useActionState<FamilyActionState, FormData>(markAllRead, { status: "idle" });
   return (
     <form action={run} className="flex flex-wrap items-center gap-3">
+      <input type="hidden" name="area" value={area} />
       <Button type="submit" variant="secondary" loading={pending} loadingLabel="Saving" aria-disabled={disabled || undefined} onClick={(e) => disabled && e.preventDefault()}>
         Mark all as read
       </Button>
@@ -78,10 +79,10 @@ export function EnrollSibling({ seed, label = "Enroll another child" }: { seed: 
 }
 
 /** Marks the notices this page answers as read, once, after it shows (no visible output). */
-export function MarkSeen({ ids }: { ids: string[] }) {
+export function MarkSeen({ ids, area = "p" }: { ids: string[]; area?: "p" | "s" }) {
   const key = ids.join(",");
   useEffect(() => {
-    if (key) void markSeen(key.split(","));
-  }, [key]);
+    if (key) void markSeen(key.split(","), area);
+  }, [key, area]);
   return null;
 }

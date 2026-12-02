@@ -66,6 +66,11 @@ const REMARKS: Record<string, string[]> = {
     "She is joining letters confidently now. We will start the last lesson next week, in sha Allah.",
     "A quiet start today, but she finished the page well.",
   ],
+  "s-farhana": [
+    "Farhana explained the meaning of Al-Baqarah 2:21–25 in her own words today, mashaAllah. Next class we look at the parable of the rain in 2:19–20 again before moving on.",
+    "Good work on the vocabulary list: 15 new words learnt this week. Revise the root ع ب د (to worship) with its three forms.",
+    "A thoughtful question today about 2:26. We will come back to it once we finish 2:39, in sha Allah.",
+  ],
 };
 const GENERIC_REMARKS = ["Good effort today, with clear pronunciation.", "Please revise the last lesson once at home.", "Steady progress this week, mashaAllah."];
 
@@ -100,7 +105,13 @@ export function buildProgress(d: Dataset, studentId: string): StudentProgress | 
             { id: `hw-${s.id}-1`, title: "Practise Lesson 16", detail: "Read the first page of Lesson 16 aloud once a day.", due: dueOn, status: "due", feedback: null },
             { id: `hw-${s.id}-2`, title: "Letters that join", detail: "Point to five letters that do not join to the next letter.", due: addDays(d.anchor, -5), status: "submitted", feedback: null },
           ]
-        : [];
+        : s.id === "s-farhana"
+          ? [
+              { id: `hw-${s.id}-1`, title: "Meaning of Al-Baqarah 2:26–29", detail: "Write the meaning of each ayah in one or two sentences of your own, and list the new words you met. You can also record yourself reading the ayat.", due: dueOn, status: "due", feedback: null },
+              { id: `hw-${s.id}-2`, title: "Twenty frequent words", detail: "Learn words 101–120 of the frequent-words list and write one ayah where each appears.", due: addDays(d.anchor, -3), status: "submitted", feedback: null },
+              { id: `hw-${s.id}-3`, title: "Al-Baqarah 2:21–25 in your words", detail: "Summarise the call to worship in 2:21–22 and the challenge in 2:23–24.", due: addDays(d.anchor, -10), status: "reviewed", feedback: "Clear and careful, mashaAllah. In 2:23, “a surah like it” is a challenge to produce one surah, not the whole Quran; see my note in class." },
+            ]
+          : [];
 
   // Monthly reports for the last two whole months. The month inside the data window counts its real classes.
   const reports: MonthlyReport[] = [];
@@ -127,12 +138,43 @@ export function buildProgress(d: Dataset, studentId: string): StudentProgress | 
             ? back === 1
               ? "Maryam finished Lesson 15 and started Lesson 16. She reads joined letters with confidence and loves the short words."
               : "Maryam worked through the Shaddah lessons with care. Her pronunciation of the throat letters is clear."
-            : "Steady progress this month with regular attendance.",
-      nextTarget: s.id === "s-yusuf" ? "Finish As-Saffat and revise Juz 26 twice a week in Manzil." : s.id === "s-maryam" ? "Finish the Qaidah and begin Nazirah, in sha Allah." : "Keep a short daily practice at home.",
+            : s.id === "s-farhana"
+              ? back === 1
+                ? "Farhana completed the meaning of Al-Baqarah 2:1–20 and began the call to worship in 2:21. She prepares before each class and asks thoughtful questions. Her vocabulary grew from 90 to 120 frequent words."
+                : "Farhana finished Al-Fatiha with its meaning and reflections, and started Al-Baqarah. Her word-by-word reading is careful and accurate."
+              : "Steady progress this month with regular attendance.",
+      nextTarget:
+        s.id === "s-yusuf"
+          ? "Finish As-Saffat and revise Juz 26 twice a week in Manzil."
+          : s.id === "s-maryam"
+            ? "Finish the Qaidah and begin Nazirah, in sha Allah."
+            : s.id === "s-farhana"
+              ? "Reach Al-Baqarah 2:39 and learn 30 more frequent words."
+              : "Keep a short daily practice at home.",
       teacher: teacherName,
     });
   }
-  return { studentId: s.id, tracks, juzDone, remarks, homework, reports };
+  const { milestones, certificates } = s.id === "s-farhana" ? farhanaExtras(d.anchor, teacherName) : { milestones: [], certificates: [] };
+  return { studentId: s.id, tracks, juzDone, remarks, homework, reports, milestones, certificates };
+}
+
+/** Farhana's milestones and certificates (Batch 4; the plan's student account: one earned certificate, two locked). */
+function farhanaExtras(anchor: string, teacher: string): Pick<StudentProgress, "milestones" | "certificates"> {
+  const earned = addDays(anchor, -48);
+  return {
+    milestones: [
+      { on: addDays(anchor, -95), title: "First class: Tarjumatul Quran, two days a week" },
+      { on: addDays(anchor, -70), title: "Finished the meaning of Al-Fatiha" },
+      { on: earned, title: "Certificate: Al-Fatiha, meaning and reflection" },
+      { on: addDays(anchor, -20), title: "Finished Al-Baqarah 2:1–20, the three groups of people" },
+      { on: addDays(anchor, -6), title: "120 frequent words learnt" },
+    ],
+    certificates: [
+      { id: "ct-s-farhana-1", title: "Al-Fatiha: meaning and reflection", criteria: "Explain the meaning of every ayah of Al-Fatiha in your own words, with its main lessons.", status: "earned", earnedOn: earned, progress: null, teacher },
+      { id: "ct-s-farhana-2", title: "300 frequent Quranic words", criteria: "Know the meaning of the 300 words that make up most of the Quran’s text, checked in class.", status: "locked", earnedOn: null, progress: { done: 120, of: 300, unit: "words" }, teacher },
+      { id: "ct-s-farhana-3", title: "Al-Baqarah 2:1–39: meaning", criteria: "Explain the meaning of Al-Baqarah 2:1–39, ayah by ayah, in your own words.", status: "locked", earnedOn: null, progress: { done: 25, of: 39, unit: "ayat" }, teacher },
+    ],
+  };
 }
 
 export function createMockProgress(data: () => Dataset): ProgressRepo {

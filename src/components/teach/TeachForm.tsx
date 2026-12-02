@@ -123,6 +123,7 @@ function Area({
   defaultValue,
   error,
   onCheck,
+  onEdit,
 }: {
   name: TeachField;
   label: string;
@@ -132,7 +133,10 @@ function Area({
   max: number;
   defaultValue: string;
   error?: string;
+  /** On blur: may add an error, never removes one. */
   onCheck: (value: string) => void;
+  /** On input: the value changed, so its error goes. */
+  onEdit: () => void;
 }) {
   const id = fieldId(name);
   const describedBy = [hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(" ") || undefined;
@@ -156,6 +160,7 @@ function Area({
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
         onBlur={(e) => onCheck(e.currentTarget.value)}
+        onInput={onEdit}
         className={cn(area(Boolean(error)), rows > 3 ? "min-h-32" : "min-h-24")}
       />
       <ErrorText id={id} error={error} />
@@ -197,8 +202,16 @@ export function TeachForm() {
   const blurred = blur.of === state ? blur.errors : {};
   const errorOf = (name: TeachField) => (name in blurred ? blurred[name] : server[name]);
   const current = { ...v, ...choices };
-  const check = (name: TeachField, value: string) =>
-    setBlur((b) => ({ of: state, errors: { ...(b.of === state ? b.errors : {}), [name]: value.trim() ? checks[name](value, current) : undefined } }));
+  const setOne = (name: TeachField, error: string | undefined) => setBlur((b) => ({ of: state, errors: { ...(b.of === state ? b.errors : {}), [name]: error } }));
+  // Leaving a field may add an error; only changing its value takes one away. An error that vanished on
+  // blur would move the Send button while it is being pressed, and the press would land on nothing.
+  const check = (name: TeachField, value: string) => {
+    const error = value.trim() ? checks[name](value, current) : undefined;
+    if (error) setOne(name, error);
+  };
+  const edited = (name: TeachField) => () => {
+    if (errorOf(name)) setOne(name, undefined);
+  };
   const validator = (name: TeachField) => (value: string) => checks[name](value, current);
   // A choice made since the last submit clears that group's error.
   const choose = (field: "gender" | "courses" | "languages" | "qualifications" | "ijazah") => (values: string[]) => {
@@ -317,8 +330,8 @@ export function TeachForm() {
         />
       ) : null}
 
-      <Area name="experience" label="Your teaching experience" hint="Where and what you have taught, for how long, and to which ages." rows={5} max={MAX.long} defaultValue={v.experience} error={errorOf("experience")} onCheck={(x) => check("experience", x)} />
-      <Area name="availability" label="When can you teach?" hint="The days and hours you are free each week." rows={3} max={MAX.availability} defaultValue={v.availability} error={errorOf("availability")} onCheck={(x) => check("availability", x)} />
+      <Area name="experience" label="Your teaching experience" hint="Where and what you have taught, for how long, and to which ages." rows={5} max={MAX.long} defaultValue={v.experience} error={errorOf("experience")} onCheck={(x) => check("experience", x)} onEdit={edited("experience")} />
+      <Area name="availability" label="When can you teach?" hint="The days and hours you are free each week." rows={3} max={MAX.availability} defaultValue={v.availability} error={errorOf("availability")} onCheck={(x) => check("availability", x)} onEdit={edited("availability")} />
       <TextField id={fieldId("timeZone")} label="City or time zone you will teach from" name="timeZone" defaultValue={v.timeZone} validate={validator("timeZone")} error={server.timeZone} />
       <TextField
         id={fieldId("sampleUrl")}
@@ -333,8 +346,8 @@ export function TeachForm() {
         validate={validator("sampleUrl")}
         error={server.sampleUrl}
       />
-      <Area name="references" label="References" hint="Teachers or institutions who know your teaching, and how to reach them." optional rows={3} max={MAX.references} defaultValue={v.references} error={errorOf("references")} onCheck={(x) => check("references", x)} />
-      <Area name="message" label="Anything else you would like us to know" optional rows={3} max={MAX.long} defaultValue={v.message} error={errorOf("message")} onCheck={(x) => check("message", x)} />
+      <Area name="references" label="References" hint="Teachers or institutions who know your teaching, and how to reach them." optional rows={3} max={MAX.references} defaultValue={v.references} error={errorOf("references")} onCheck={(x) => check("references", x)} onEdit={edited("references")} />
+      <Area name="message" label="Anything else you would like us to know" optional rows={3} max={MAX.long} defaultValue={v.message} error={errorOf("message")} onCheck={(x) => check("message", x)} onEdit={edited("message")} />
 
       <div aria-live="polite">
         {state.status === "error" ? (

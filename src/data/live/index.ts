@@ -35,6 +35,11 @@ export function createLiveSource(): DataSource {
     admin: missing("admin") as DataSource["admin"],
     // Family (Batch 3): the same one-family slice over Neon (families, family_members, payments, arrears, message_threads,
     // notifications, weekly_confirmations), with the family id taken from the Clerk session, never from the URL.
+    // Batch 4: family.learner(studentId) is the same slice cut to the adult learner's own student record (her student id from
+    // the Clerk session); schedule.meetingLink(sessionId) reads the Zoom join URL from class_sessions, asked only by the Join
+    // action inside the join window (src/lib/family/join.ts). Attachments upload to a private Vercel Blob store first
+    // (attachments/{familyId}/{yyyy-mm}/{uuid}, one-time client upload token); the row keeps the key, the team opens it through
+    // a short-lived signed link, never a public URL, never emailed (src/data/contracts/family.ts Attachment).
     family: missing("family") as DataSource["family"],
     progress: {
       forStudent: () => {
