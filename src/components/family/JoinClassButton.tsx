@@ -38,6 +38,7 @@ export function JoinClassButton({
   forced = null,
   ended = null,
   who = "your",
+  setupNote,
 }: {
   sessionId: string;
   startsAt: string;
@@ -51,6 +52,8 @@ export function JoinClassButton({
   ended?: ReactNode;
   /** "your" (the learner), or a child's name with its possessive ("Yusuf’s"). */
   who?: string;
+  /** The "being set up" note in other words (the teacher portal's short, plain sentences). */
+  setupNote?: string;
 }) {
   const bucket = useSyncExternalStore(
     subscribe,
@@ -109,9 +112,7 @@ export function JoinClassButton({
         {result?.status === "setup" ? (
           <p className="flex max-w-measure items-start gap-2 rounded-card bg-info-tint px-4 py-3 text-ui text-ink">
             <Info aria-hidden="true" strokeWidth={1.5} className="mt-0.5 size-4 shrink-0 text-info" />
-            <span>
-              This step is being set up. On the live site, Join opens {who} class in Zoom. Nothing was opened, and the class is not affected.
-            </span>
+            <span>{setupNote ?? `This step is being set up. On the live site, Join opens ${who} class in Zoom. Nothing was opened, and the class is not affected.`}</span>
           </p>
         ) : result?.status === "error" ? (
           <p className="flex max-w-measure items-start gap-2 text-ui text-danger">

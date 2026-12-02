@@ -81,14 +81,19 @@ const HONORIFICS = new Set([
 
 /**
  * Initials for the monogram fallback: the first and last name words, without
- * honorifics. Several instructors have four-part names (spec §9.2) and
- * names are Unicode, so this splits by code point, never by byte.
+ * the honorifics in front (a title only ever leads: "Sheikh" later in a name
+ * is a family name, as in a student called Harun Sheikh). Several
+ * instructors have four-part names (spec §9.2) and names are Unicode, so
+ * this splits by code point, never by byte.
  */
 export function initialsOf(name: string): string {
-  const words = name
+  const all = name
     .split(/\s+/)
     .map((w) => w.replace(/[.,()]/g, ""))
-    .filter((w) => w && !HONORIFICS.has(w.toLowerCase()));
+    .filter(Boolean);
+  let lead = 0;
+  while (lead < all.length && HONORIFICS.has(all[lead].toLowerCase())) lead++;
+  const words = all.slice(lead);
   if (words.length === 0) return "";
   const first = Array.from(words[0])[0] ?? "";
   const last = words.length > 1 ? (Array.from(words[words.length - 1])[0] ?? "") : "";

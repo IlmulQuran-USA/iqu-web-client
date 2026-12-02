@@ -141,8 +141,8 @@ Non-goals for v1: a self-serve course marketplace, native apps, in-house video, 
   4. Summer results: Home links to `/programs/summer-ilm-camp#results`; the Summer page drops its outbound link until `/results/summer-2026` is built.
   5. `/my-billing` and `?iqu_pay=` keep redirecting to `wp.ilmulquranus.org` at cutover: an accepted temporary exception to "no link to the old site", until `/billing/[token]` ships.
   6. **Teachers keep Telegram and Google Sheets.** Teachers post daily class updates in the brothers' and sisters' Telegram groups with `/classformat`; the bots send cutoff reminders, daily reports, a monthly report and Best Teacher on the 1st; missing days are deducted from salary days; a per-teacher Google Sheets attendance → central report → salary system also exists; teachers have limited English. **The teacher portal has no class-record or attendance entry.** Telegram and Sheets stay the system of record for teachers. The teacher portal shows schedule, students and progress only, and sends no notification a bot already sends. (This supersedes spec §7D.5's class record and six-hour window for v1.)
-  7. No teacher messages screen: parents' messages go to admin.
-  8. **Parents see each class's status and length, not exact minutes** (closes spec §10.3 Q7).
+  7. No teacher messages screen: parents' messages go to admin. **Handed-in homework goes to the team the same way** (owner, 2 Dec 2026): an adult learner's answer, with its file, lands in the admin inbox and on her family's admin page, never in a teacher inbox.
+  8. **Parents see each class's status and length, not exact minutes** (closes spec §10.3 Q7). **Adult learners too** (owner, 2 Dec 2026): a student who pays her own billing sees each class's status and length, never the Zoom minutes.
   9. Donations admin reads Zeffy data through a read-only signed WordPress endpoint; Zeffy settings stay in WP admin.
   10. `/preview/parent-dashboard` is retired once `/p/overview` exists.
   11. Every export follows the visible filters.

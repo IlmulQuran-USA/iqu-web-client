@@ -6,6 +6,7 @@ import type { ProgressRepo } from "./progress.ts";
 import type { PeopleRepo } from "./people.ts";
 import type { EnrollmentWriter, RegistrationsRepo } from "./registrations.ts";
 import type { ScheduleRepo } from "./schedule.ts";
+import type { TeachingRepo } from "./teaching.ts";
 
 /*
  * The one data interface every portal page reads (plan
@@ -46,6 +47,8 @@ export type DataSource = {
   family: FamilyRepo;
   /** Sabaq / Sabqi / Manzil, remarks, homework, reports. SOURCE PENDING: src/data/contracts/progress.ts. */
   progress: ProgressRepo;
+  /** The signed-in teacher's own schedule and students (Batch 5; src/data/contracts/teaching.ts). */
+  teaching: TeachingRepo;
 };
 
 export * from "./admin.ts";
@@ -55,3 +58,4 @@ export * from "./people.ts";
 export * from "./progress.ts";
 export * from "./registrations.ts";
 export * from "./schedule.ts";
+export * from "./teaching.ts";

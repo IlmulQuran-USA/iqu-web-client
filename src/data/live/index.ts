@@ -40,6 +40,8 @@ export function createLiveSource(): DataSource {
     // action inside the join window (src/lib/family/join.ts). Attachments upload to a private Vercel Blob store first
     // (attachments/{familyId}/{yyyy-mm}/{uuid}, one-time client upload token); the row keeps the key, the team opens it through
     // a short-lived signed link, never a public URL, never emailed (src/data/contracts/family.ts Attachment).
+    // Handed-in homework (owner, 2 Dec 2026) is written like a parent message (message_threads, kind "homework") and read by
+    // the admin inbox and the family's admin page; no teacher copy (src/data/contracts/family.ts HomeworkSubmission).
     family: missing("family") as DataSource["family"],
     progress: {
       forStudent: () => {
@@ -48,5 +50,9 @@ export function createLiveSource(): DataSource {
         throw new Error("Progress source pending: the owner has not decided where Sabaq/Sabqi/Manzil, remarks and homework come from (src/data/contracts/progress.ts).");
       },
     },
+    // Teaching (Batch 5): students WHERE teacher_id = the Clerk session's teacher and status = active, joined to
+    // registrations.quran_level; class_sessions for those students with that teacher, without the Zoom minutes. The teacher
+    // id is taken from the session, never from the URL. Telegram + Sheets stay the teachers' system of record (answer 6).
+    teaching: missing("teaching") as DataSource["teaching"],
   };
 }

@@ -88,7 +88,12 @@ const PORTAL_PAGES = [
   ].map((p) => ({ ...(typeof p === "string" ? { path: p } : p), account: { sub: "acc-student", email: "student@ilmulquranus.org", name: "Farhana Karim", roles: ["student"] }, budget: PORTAL_KB })),
   // The Friday confirmation, signed out (the email's link without a token shows "Please sign in").
   { path: "/p/confirm/2026-W48", account: null, budget: PORTAL_KB },
-  { path: "/t/today", account: { sub: "acc-teacher", email: "teacher@ilmulquranus.org", name: "Hafez Imran Chowdhury", roles: ["teacher"] }, budget: PORTAL_KB },
+  // The teacher portal (Batch 5): every route, signed in as teacher@. Yusuf is always one of the teacher's students.
+  ...["/t/today", "/t/today?join=armed", "/t/schedule", "/t/schedule?week=2026-11-23", "/t/students", "/t/students/s-yusuf", "/t/students/s-yusuf?join=live"].map((path) => ({
+    path,
+    account: { sub: "acc-teacher", email: "teacher@ilmulquranus.org", name: "Hafez Imran Chowdhury", roles: ["teacher"] },
+    budget: PORTAL_KB,
+  })),
   // Every admin route (portal Batch 2); detail pages through known preview records.
   ...[
     "/a/live", "/a/overview", "/a/flags", "/a/messages", "/a/registrations", "/a/registrations/IQU-9001", "/a/review", "/a/students",

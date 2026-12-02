@@ -4,6 +4,7 @@ import { ActionDialog } from "@/components/admin/ActionDialog";
 import { ActionForm, Field, inputClass, ReasonFields } from "@/components/admin/ActionForm";
 import { adminContext, AdminShell, adminMeta } from "@/components/admin/AdminPage";
 import { CopyMessageCard } from "@/components/admin/CopyMessageCard";
+import { HomeworkHandIns } from "@/components/admin/HomeworkHandIns";
 import { day, money, month, when, fundName } from "@/components/admin/format";
 import { Facts, Panel } from "@/components/admin/Panel";
 import { StatusChip } from "@/components/admin/StatusChip";
@@ -327,6 +328,11 @@ export default async function FamilyPage({ params }: { params: Promise<{ id: str
               </ul>
             )}
           </Panel>
+          {s.homework.some((h) => h.familyId === id) || s.students.some((st) => st.familyId === id && st.adult) ? (
+            <Panel title="Homework handed in" id="homework">
+              <HomeworkHandIns snap={s} familyId={id} preview={ctx.preview} />
+            </Panel>
+          ) : null}
           <Panel title="Weekly confirmations" id="weeks">
             {weeks.length === 0 ? (
               <p className="text-ui text-ink-muted">No weeks to confirm yet.</p>

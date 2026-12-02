@@ -87,7 +87,12 @@ export const AREA_NAV: Record<Area, NavItem[]> = {
     { label: "Audit log", href: "/a/audit", icon: ScrollText, group: "More" },
     { label: "Settings", href: "/a/settings", icon: Settings, group: "More" },
   ],
-  t: [{ label: "Today", href: "/t/today", icon: CalendarClock }],
+  // The teacher (Batch 5; owner answer 6): schedule, students and progress only. Short, plain labels.
+  t: [
+    { label: "Today", href: "/t/today", icon: CalendarClock },
+    { label: "Week", href: "/t/schedule", icon: CalendarDays },
+    { label: "Students", href: "/t/students", icon: Users },
+  ],
   // The family (Batch 3): the four everyday places are phone tabs; the rest sit under More.
   p: [
     { label: "Overview", href: "/p/overview", icon: LayoutDashboard, tab: true },

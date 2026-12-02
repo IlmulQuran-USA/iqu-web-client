@@ -24,7 +24,13 @@ import type { ClassSession } from "./schedule.ts";
  */
 export type Attachment = { name: string; size: number; type: string };
 
-/** Homework an adult learner handed in (Batch 4). Where it goes in the live system is part of the progress question (src/data/contracts/progress.ts). */
+/**
+ * Homework an adult learner handed in (Batch 4). It goes to our team, like a message (owner, 2 Dec 2026;
+ * answer 7), never to a teacher inbox. Live contract: the same write path as a parent message (one row in
+ * the messages store, kind "homework", with the family, the student and the homework id; its file follows
+ * the Attachment contract above). The admin reads it in the inbox (/a/messages) and on the family's admin
+ * page (/a/billing/families/[id]). Teachers keep Telegram and Sheets (answer 6) and get no copy from the portal.
+ */
 export type HomeworkSubmission = { id: string; familyId: string; studentId: string; homeworkId: string; at: string; text: string; file: Attachment | null };
 
 /** A class as a parent sees it: status and scheduled length; no Zoom minutes. */

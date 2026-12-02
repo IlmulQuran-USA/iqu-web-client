@@ -44,6 +44,8 @@ const RULES: [RegExp, Check][] = [
   [/^\/s\/certificates\/([^/]+)$/, async (id, who, d) => !!who.studentId && !!(await d.progress.forStudent(who.studentId))?.certificates.some((c) => c.id === id && c.status === "earned")],
   [/^\/s\/billing\/receipts\/([^/]+)$/, async (id, who, d) => !!(await learnerView(who, d))?.billing?.payments.some((p) => p.id === id && paid(p.status))],
   [/^\/s\/messages\/(?!new$)([^/]+)$/, async (id, who, d) => !!(await learnerView(who, d))?.threads.some((t) => t.id === id)],
+  // The teacher (Batch 5): only a student they teach, looked up inside their own view.
+  [/^\/t\/students\/([^/]+)$/, async (id, who, d) => !!who.teacherId && !!(await d.teaching.student(who.teacherId, id))],
   // The admin (Batch 2).
   [/^\/a\/registrations\/([^/]+)$/, async (id, _who, d) => (await d.admin.snapshot()).registrations.some((r) => r.reference === id)],
   [/^\/a\/billing\/families\/([^/]+)$/, async (id, _who, d) => (await d.admin.snapshot()).billing.some((b) => b.familyId === id)],

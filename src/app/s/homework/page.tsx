@@ -14,8 +14,8 @@ import { homeworkWith, type HomeworkItem } from "@/lib/family/learner";
  * of written work, or a recording), or both; the file's name, size and type
  * only on the preview (src/components/family/Attach.tsx). Handed-in work
  * shows what she sent; reviewed work shows her teacher's note. Homework is
- * part of the SOURCE PENDING progress contract, and so is where a handed-in
- * answer goes in the live system.
+ * part of the SOURCE PENDING progress contract. A handed-in answer goes to
+ * our team, like a message (owner, 2 Dec 2026; answer 7).
  */
 
 export const instant = false;
@@ -67,13 +67,13 @@ export default async function HomeworkPage({ searchParams }: PageProps<"/s/homew
         {sent ? (
           <div role="status">
             <Saved>
-              “{sent.title}” is handed in.{ctx.preview ? " Preview: nothing was sent to your teacher." : " Your teacher checks it before your next class."}
+              “{sent.title}” is handed in.{ctx.preview ? " Preview: it is kept for this session, and nothing was sent." : " It has gone to our team."}
             </Saved>
           </div>
         ) : null}
 
         {items.length === 0 ? (
-          <Empty>{tab === "due" ? "Nothing to do right now. New homework shows here after class." : tab === "submitted" ? "Nothing waiting for your teacher." : "Checked homework, with your teacher’s notes, shows here."}</Empty>
+          <Empty>{tab === "due" ? "Nothing to do right now. New homework shows here after class." : tab === "submitted" ? "Nothing handed in yet." : "Checked homework, with your teacher’s notes, shows here."}</Empty>
         ) : (
           <ul className="space-y-4">
             {items.map((h) => (
@@ -101,7 +101,7 @@ function Item({ h, zone, preview, open }: { h: HomeworkItem; zone: string; previ
           <AttachmentLine file={h.submission.file} preview={preview} />
         </div>
       ) : h.status === "submitted" ? (
-        <p className="mt-4 text-ui text-ink-body">Handed in. Your teacher checks it before your next class.</p>
+        <p className="mt-4 text-ui text-ink-body">Handed in. It has gone to our team.</p>
       ) : null}
 
       {h.feedback ? <p className="mt-4 max-w-measure rounded-card bg-surface-2 px-4 py-3 text-ui text-ink-body">Your teacher’s note: {h.feedback}</p> : null}

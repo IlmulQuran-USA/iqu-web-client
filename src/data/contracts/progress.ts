@@ -11,8 +11,9 @@
  *
  * Batch 4 adds the student portal's milestones and certificates here, and
  * homework an adult learner hands in (src/data/contracts/family.ts
- * HomeworkSubmission). Who receives a handed-in answer in the live system
- * (her teacher in Telegram, or our team) is part of the same open question.
+ * HomeworkSubmission). A handed-in answer goes to our team, like a message
+ * (owner, 2 Dec 2026; answer 7): see HomeworkSubmission for the live contract.
+ * Where the homework itself comes from stays part of the open question.
  */
 
 export type ProgressTrack = {

@@ -29,6 +29,8 @@ const PORTAL_FILES = [
   "src/components/family/**",
   // The student portal and the Join button (Batch 4).
   "src/app/actions/join.ts",
+  // The teacher portal (Batch 5).
+  "src/components/teacher/**",
 ];
 
 const eslintConfig = defineConfig([
@@ -36,7 +38,7 @@ const eslintConfig = defineConfig([
   ...nextTs,
   {
     files: ["src/**/*.{ts,tsx}"],
-    ignores: ["src/data/**", "src/lib/auth/**", "src/lib/admin/**", "src/lib/family/**", ...PORTAL_FILES],
+    ignores: ["src/data/**", "src/lib/auth/**", "src/lib/admin/**", "src/lib/family/**", "src/lib/teacher/**", ...PORTAL_FILES],
     rules: {
       "no-restricted-imports": [
         "error",
@@ -50,7 +52,7 @@ const eslintConfig = defineConfig([
     },
   },
   {
-    files: ["src/lib/auth/**", "src/lib/admin/**", "src/lib/family/**", ...PORTAL_FILES],
+    files: ["src/lib/auth/**", "src/lib/admin/**", "src/lib/family/**", "src/lib/teacher/**", ...PORTAL_FILES],
     // Unit tests drive the mock adapter on purpose (a pinned clock, an in-memory session store); they never ship.
     ignores: ["**/*.test.ts"],
     rules: { "no-restricted-imports": ["error", { patterns: [ADAPTERS] }] },

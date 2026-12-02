@@ -34,4 +34,7 @@ test("edge cases", () => {
   assert.equal(initialsOf("Mufti Sajidullah"), "S");
   assert.equal(initialsOf("  Hafezah   Nuha  Rashed "), "NR");
   assert.equal(initialsOf("Mufti"), "");
+  // A title only leads; later it is a family name (a student called Harun Sheikh, Batch 5 QA).
+  assert.equal(initialsOf("Harun Sheikh"), "HS");
+  assert.equal(initialsOf("Sheikh Harun Sheikh"), "HS");
 });

@@ -75,8 +75,9 @@ function Choices({
 }) {
   const id = fieldId(name);
   const describedBy = [hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(" ") || undefined;
+  // aria-invalid sits on the inputs: ARIA 1.2 does not support it on a fieldset (role group).
   return (
-    <fieldset id={id} tabIndex={-1} aria-describedby={describedBy} aria-invalid={error ? true : undefined} className="flex flex-col">
+    <fieldset id={id} tabIndex={-1} aria-describedby={describedBy} className="flex flex-col">
       <legend className="text-ui font-medium text-ink">{legend}</legend>
       {hint ? (
         <p id={`${id}-hint`} className="mt-1 text-ui text-ink-muted">
@@ -93,6 +94,7 @@ function Choices({
                 name={name}
                 value={o.value}
                 checked={checked}
+                aria-invalid={error ? true : undefined}
                 onChange={(e) => onChange(type === "radio" ? [o.value] : e.currentTarget.checked ? [...selected, o.value] : selected.filter((v) => v !== o.value))}
                 className="size-5 shrink-0 accent-(--primary)"
               />
@@ -198,6 +200,38 @@ export function TeachForm() {
     if (state.status === "sent") sentRef.current?.focus();
   }, [state]);
 
+  // A long form: before the page is closed, reloaded or left with answers not sent yet, ask first. Typing or
+  // choosing marks the form; a sent application clears it.
+  const unsent = useRef(false);
+  useEffect(() => {
+    if (state.status === "sent") unsent.current = false;
+  }, [state]);
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => {
+      if (!unsent.current) return;
+      e.preventDefault();
+      e.returnValue = ""; // older Safari and Firefox
+    };
+    // A link inside the site (Next's client navigation) never fires beforeunload: ask first. In-page anchors
+    // (the error summary), new tabs, downloads and modified clicks pass.
+    const leave = (e: MouseEvent) => {
+      if (!unsent.current || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>("a[href]") : null;
+      if (!a || a.target === "_blank" || a.hasAttribute("download") || a.origin !== window.location.origin) return;
+      if (a.pathname === window.location.pathname && a.hash) return;
+      if (!window.confirm("Leave this page? Your answers are not sent yet.")) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    window.addEventListener("beforeunload", warn);
+    window.addEventListener("click", leave, true);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      window.removeEventListener("click", leave, true);
+    };
+  }, []);
+
   const server = state.status === "invalid" ? state.errors : {};
   const blurred = blur.of === state ? blur.errors : {};
   const errorOf = (name: TeachField) => (name in blurred ? blurred[name] : server[name]);
@@ -248,6 +282,9 @@ export function TeachForm() {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
         startTransition(() => formAction(data));
+      }}
+      onInput={() => {
+        unsent.current = true;
       }}
       className="flex flex-col gap-7"
     >
@@ -314,7 +351,7 @@ export function TeachForm() {
       <Choices name="languages" legend="Which languages can you teach in?" hint="Choose all that apply." type="checkbox" options={LANGUAGES} selected={choices.languages} error={errorOf("languages")} onChange={choose("languages")} />
       <Choices name="qualifications" legend="Your qualifications" hint="Choose all that apply." type="checkbox" options={QUALIFICATIONS} selected={choices.qualifications} error={errorOf("qualifications")} onChange={choose("qualifications")} />
       {choices.qualifications.includes("other") ? (
-        <TextField id={fieldId("qualificationOther")} label="Your other qualification" name="qualificationOther" maxLength={MAX.other} defaultValue={v.qualificationOther} validate={validator("qualificationOther")} error={server.qualificationOther} />
+        <TextField id={fieldId("qualificationOther")} label="Your other qualification" name="qualificationOther" autoComplete="off" maxLength={MAX.other} defaultValue={v.qualificationOther} validate={validator("qualificationOther")} error={server.qualificationOther} />
       ) : null}
 
       <Choices name="ijazah" legend="Do you hold an Ijazah or sanad?" type="radio" options={YES_NO} selected={choices.ijazah ? [choices.ijazah] : []} error={errorOf("ijazah")} onChange={choose("ijazah")} />
@@ -323,6 +360,7 @@ export function TeachForm() {
           id={fieldId("ijazahDetail")}
           label="From whom, and for which recitation?"
           name="ijazahDetail"
+          autoComplete="off"
           maxLength={MAX.ijazah}
           defaultValue={v.ijazahDetail}
           validate={validator("ijazahDetail")}
@@ -332,7 +370,7 @@ export function TeachForm() {
 
       <Area name="experience" label="Your teaching experience" hint="Where and what you have taught, for how long, and to which ages." rows={5} max={MAX.long} defaultValue={v.experience} error={errorOf("experience")} onCheck={(x) => check("experience", x)} onEdit={edited("experience")} />
       <Area name="availability" label="When can you teach?" hint="The days and hours you are free each week." rows={3} max={MAX.availability} defaultValue={v.availability} error={errorOf("availability")} onCheck={(x) => check("availability", x)} onEdit={edited("availability")} />
-      <TextField id={fieldId("timeZone")} label="City or time zone you will teach from" name="timeZone" defaultValue={v.timeZone} validate={validator("timeZone")} error={server.timeZone} />
+      <TextField id={fieldId("timeZone")} label="City or time zone you will teach from" name="timeZone" autoComplete="off" defaultValue={v.timeZone} validate={validator("timeZone")} error={server.timeZone} />
       <TextField
         id={fieldId("sampleUrl")}
         label="Link to a recitation sample"

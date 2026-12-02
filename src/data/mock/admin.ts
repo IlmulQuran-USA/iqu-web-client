@@ -38,11 +38,13 @@ const phone = (seed: string) => `+1 (${pick(rng(hash(seed)), ["214", "312", "404
 const LEVELS_BY_COURSE: Record<string, string> = {
   "noorani-qaidah": "Cannot read Arabic letters yet",
   "quran-nazirah": "Reading the Qaidah",
-  "quran-hifz": "Memorising",
+  "quran-hifz": "Memorizing the Quran",
   "tarjumatul-quran": "Reading the Quran",
   "islamic-studies": "Reading the Quran",
   "quranic-arabic-level-1": "Reading the Quran",
 };
+/** The Quran level the enrollment form recorded for a monthly course (the same in the admin record and the teacher's view). */
+export const levelFor = (courseId: string | null): string | null => (courseId ? (LEVELS_BY_COURSE[courseId] ?? null) : null);
 const ORIGINS = ["Bangladesh", "Pakistan", "India", "Egypt", "Somalia", "United States", "Canada", "Syria"];
 const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 

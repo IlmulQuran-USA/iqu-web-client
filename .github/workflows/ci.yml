@@ -56,6 +56,10 @@ jobs:
         # Includes src/db/schema.test.ts: the migrations in ./drizzle applied to an in-process Postgres (PGlite).
         run: npm run test:unit
 
+      - name: Claude Code hook tests
+        # The copy-rule hook (.claude/hooks/no-inplace-edits.mjs): blocks in-place shell edits, lets normal commands through.
+        run: npm run test:hooks
+
       - name: Migrations match the schema
         # drizzle-kit check needs no database: it compares ./drizzle with src/db/schema.ts.
         run: npm run db:check

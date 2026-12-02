@@ -3,6 +3,7 @@ import { ActionForm, Field, inputClass } from "@/components/admin/ActionForm";
 import { adminContext, AdminShell, adminMeta, flatParams, type SearchParams } from "@/components/admin/AdminPage";
 import { when } from "@/components/admin/format";
 import { PageHeader } from "@/components/admin/Panel";
+import { HomeworkHandIns } from "@/components/admin/HomeworkHandIns";
 import { StatusChip } from "@/components/admin/StatusChip";
 import { AttachmentLine } from "@/components/family/ui";
 import { cn } from "@/lib/cn";
@@ -10,7 +11,8 @@ import { cn } from "@/lib/cn";
 /*
  * /a/messages: parents' messages (owner answer 7: they come to the admin,
  * there is no teacher inbox). Threads, unread first, and the open thread
- * with a reply box. In the preview a reply is kept for the session; nothing
+ * with a reply box. Below them, homework adult learners handed in: it comes
+ * to our team the same way (owner, 2 Dec 2026). In the preview a reply is kept for the session; nothing
  * is sent to anyone.
  */
 
@@ -83,6 +85,15 @@ export default async function MessagesPage({ searchParams }: SearchParams) {
           ) : null}
         </div>
       )}
+      <section aria-labelledby="homework-title" className="mt-8 rounded-card border border-rule p-5">
+        <h2 id="homework-title" className="font-display text-heading-md font-medium text-ink">
+          Homework handed in
+        </h2>
+        <p className="mt-1 text-ui text-ink-body">From adult learners. It comes to our team, like a message.</p>
+        <div className="mt-4">
+          <HomeworkHandIns snap={s} preview={ctx.preview} />
+        </div>
+      </section>
     </AdminShell>
   );
 }

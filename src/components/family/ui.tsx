@@ -120,7 +120,7 @@ const JOIN_PREVIEW: { key: string; label: string }[] = [
 ];
 
 /** Preview only (mock data): see the Join button in each of its states, like the billing states switch. */
-export function JoinPreviewSwitch({ path, current, who }: { path: string; current: string | null; who: "Students" | "Families" }) {
+export function JoinPreviewSwitch({ path, current, who }: { path: string; current: string | null; who: "Students" | "Families" | "Teachers" }) {
   return (
     <nav aria-label="Preview the Join button" className="space-y-2 print:hidden">
       <PreviewNote>Preview only: see the next class’s Join button as it looks at other times. {who} never see this.</PreviewNote>

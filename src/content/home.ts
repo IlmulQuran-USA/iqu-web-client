@@ -236,7 +236,7 @@ export const progressSection = {
     /** The visible caption: what the dashboard shows, in words (critique, 21 Nov 2026). */
     caption: "The parent dashboard, after every class:",
     callouts: [
-      "Each class shows a status from Zoom and the minutes your child and the teacher were in class together.",
+      "Each class shows whether it was held and how long it was, with its status from Zoom.",
       "Sabaq, Sabqi and Manzil after every Hifz class.",
       "The next class, in your own time zone.",
     ],

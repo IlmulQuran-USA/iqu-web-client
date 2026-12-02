@@ -4,6 +4,7 @@ import { buildDataset, type Dataset } from "./build.ts";
 import { createMockEnrollment } from "./enrollment.ts";
 import { createMockFamily } from "./family-repo.ts";
 import { createMockProgress } from "./progress.ts";
+import { createMockTeaching } from "./teaching.ts";
 
 /*
  * The mock adapter (SERVER ONLY): the DataSource over the invented data set.
@@ -58,5 +59,6 @@ export function createMockSource(clock: () => Date = () => new Date(), store: Op
     admin,
     family: createMockFamily(admin, store, clock, data),
     progress: createMockProgress(data),
+    teaching: createMockTeaching(data, clock),
   };
 }
