@@ -133,8 +133,13 @@ export default async function TeacherTodayPage({
               Today’s classes
             </h2>
             <p className="text-ui text-ink-muted tabular-nums">
-              {rows.length} {rows.length === 1 ? "class" : "classes"} · {done}{" "}
-              ended · {live} in class now
+              {[
+                `${rows.length} ${rows.length === 1 ? "class" : "classes"}`,
+                done ? `${done} ended` : null,
+                live ? `${live} in class now` : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </p>
           </div>
 

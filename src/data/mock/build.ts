@@ -224,6 +224,8 @@ export function buildDataset(now: Date): Dataset {
   };
   const weekendFamilies = new Set([24, 25, 26, 27, 28, 29, 30, 31]);
   let imranExtra = 0;
+  /** Each child's gender, from the seed: the Weekend groups below are formed by the teacher rule. */
+  const genderOf = new Map<string, KidSeed["gender"]>();
 
   for (let i = 0; i < 44; i++) {
     const r = rng(hash(`family-${i}`));
@@ -296,19 +298,29 @@ export function buildDataset(now: Date): Dataset {
       }
       family.studentIds.push(id);
       students.push(s);
+      genderOf.set(id, kid.gender);
       if (!weekend) addPlan(s);
       const h = helpPlan[i];
       if (h && (h.whole || k === 0) && !weekend) help.set(id, { level: h.level, fund: h.fund });
     });
   }
 
-  /* The Weekend Ilm Program: two groups, Saturday and Sunday 10–11 AM CT. */
-  const weekendKids = students.filter((s) => s.program === "weekend");
-  weekendKids.forEach((s, n) => {
-    s.group = n < 4 ? "Weekend group A" : "Weekend group B";
-    s.teacherId = n < 4 ? "t-imran" : "t-nadia";
+  /*
+   * The Weekend Ilm Program: two groups, Saturday and Sunday 10–11 AM CT, each formed by the teacher rule
+   * (teacherFits). Group A, with Hafez Imran Chowdhury (teacher@), is boys only, up to four; group B, with
+   * Hafezah Nadia Sultana, takes the girls and any boy up to 10. A boy over 10 always goes to group A.
+   */
+  const imran = TEACHERS.find((t) => t.id === "t-imran")!;
+  const nadia = TEACHERS.find((t) => t.id === "t-nadia")!;
+  let inA = 0;
+  for (const s of students.filter((x) => x.program === "weekend")) {
+    const kid = { gender: genderOf.get(s.id)!, age: s.age };
+    const toA = teacherFits(imran, kid) && (inA < 4 || !teacherFits(nadia, kid));
+    if (toA) inA++;
+    s.group = toA ? "Weekend group A" : "Weekend group B";
+    s.teacherId = toA ? imran.id : nadia.id;
     plans.push({ studentId: s.id, teacherId: s.teacherId, courseId: null, days: [6, 0], slot: "10:00", minutes: 60 });
-  });
+  }
 
   const sessions = buildSessions(plans, anchor, now);
   forceStories(sessions, anchor, now);

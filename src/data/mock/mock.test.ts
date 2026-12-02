@@ -6,6 +6,7 @@ import { BILLING_STATUSES } from "../contracts/billing.ts";
 import { REGISTRATION_STATUSES } from "../contracts/registrations.ts";
 import { ATTENDANCE_STATUSES, statusFromOverlap } from "../contracts/schedule.ts";
 import { buildDataset, THRESHOLDS } from "./build.ts";
+import { ADULT_MEN, ADULT_WOMEN, BOYS, GIRLS } from "./cast.ts";
 import { mockEnrollment } from "./enrollment.ts";
 import { createMockSource } from "./index.ts";
 
@@ -71,6 +72,28 @@ test("teacher@ teaches eight monthly students (Yusuf among them) and a Weekend g
   assert.ok(monthly.some((s) => s.id === "s-yusuf"));
   assert.ok(data.students.some((s) => s.teacherId === "t-imran" && s.group === "Weekend group A"));
   assert.ok(!data.students.some((s) => s.id === "s-farhana" && s.teacherId === "t-imran"));
+});
+
+test("the teacher rule holds for every student: Weekend group A (teacher@, male) is boys only; girls only with a female teacher; a boy over 10 only with a male teacher", () => {
+  const male = new Set<string>([...BOYS, ...ADULT_MEN]);
+  const female = new Set<string>([...GIRLS, ...ADULT_WOMEN]);
+  const gender = (first: string) => (male.has(first) ? "male" : female.has(first) ? "female" : null);
+  const groupA = data.students.filter((s) => s.group === "Weekend group A");
+  assert.ok(groupA.length >= 2);
+  for (const s of groupA) {
+    assert.equal(s.teacherId, "t-imran");
+    assert.equal(gender(s.firstName), "male", `${s.firstName} ${s.lastName} in group A`);
+  }
+  let checked = 0;
+  for (const s of data.students) {
+    const teacher = data.teachers.find((t) => t.id === s.teacherId);
+    const g = gender(s.firstName);
+    if (!teacher || !g) continue;
+    checked++;
+    if (g === "female") assert.equal(teacher.gender, "female", `${s.firstName} ${s.lastName} with ${teacher.name}`);
+    else assert.ok(teacher.gender === "male" || s.age <= 10, `${s.firstName} ${s.lastName}, ${s.age}, with ${teacher.name}`);
+  }
+  assert.ok(checked >= 40, `checked ${checked}`);
 });
 
 test("no mock teacher is a real IQU teacher, and family emails can never receive mail", () => {
