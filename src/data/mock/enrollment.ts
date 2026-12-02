@@ -18,7 +18,8 @@ import { hash } from "./seed.ts";
  * No coupon is checked, no Meta event is sent, and the reference is a mock
  * one (IQU-95xx), outside the live range.
  */
-export const mockEnrollment: EnrollmentWriter = {
+export function createMockEnrollment(isFamilyEmail: (email: string) => boolean): EnrollmentWriter {
+  return {
   async submit(rawDraft: unknown, now: Date): Promise<EnrollmentResult> {
     const parsed = draftSchema.safeParse(rawDraft);
     if (!parsed.success) return { status: "error", code: "bad_draft", message: MESSAGES.invalid };
@@ -51,7 +52,8 @@ export const mockEnrollment: EnrollmentWriter = {
               aid: draft.feeChoice === "help",
               couponUsed: draft.feeChoice === "code",
               finalCents: price && !isPriceError(price) ? price.calculatedCents - price.specialDiscountCents : 0,
-              sibling: false,
+              // The email already has a family: a sibling, reviewed by the team and added to that family's billing (portal Batch 3).
+              sibling: isFamilyEmail(draft.email),
               freePaymentStep: true,
               location: [],
             });
@@ -59,4 +61,8 @@ export const mockEnrollment: EnrollmentWriter = {
     const reference = `IQU-${9500 + (hash(draft.submitId) % 400)}`;
     return { status: "ok", href: confirmationHref(confirmationState(draft, decision.route), reference, null), external: false };
   },
-};
+  };
+}
+
+/** Without a family lookup (every email is new). */
+export const mockEnrollment: EnrollmentWriter = createMockEnrollment(() => false);

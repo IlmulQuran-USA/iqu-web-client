@@ -1,214 +1,218 @@
-import { CircleAlert, HeartHandshake } from "lucide-react";
-import type { ReactNode } from "react";
+import { CircleAlert } from "lucide-react";
+import Link from "next/link";
 import { courseById } from "@/content/pricing";
-import { AttendanceStatusBadge } from "@/components/portal/AttendanceStatusBadge";
-import { AppShell } from "@/components/portal/AppShell";
-import { dateIn, hijriIn, longDateIn, shortDayIn, timeWithZone, usdCents, ymdText } from "@/components/portal/format";
-import { getData, type BillingLine, type ClassSession, type Student, type Teacher } from "@/data";
-import { requireArea } from "@/lib/auth/viewer";
-import { pageMetadata } from "@/lib/metadata";
+import { familyContext, familyMeta, FamilyShell } from "@/components/family/context";
+import { WeekStrip } from "@/components/family/learning";
+import { EnrollSibling } from "@/components/family/small-forms";
+import { BillingNoticeBox, ChildSwitcher, MoreLink, ScholarshipCard, Section } from "@/components/family/ui";
+import { hijriIn, longDateIn, shortDayIn, timeWithZone } from "@/components/portal/format";
+import { dayText, familyBilling, helpText, monthLong, usd } from "@/lib/family/billing";
+import { siblingSeed } from "@/lib/family/sibling";
+import { attentionItems, monthStats, ymdIn } from "@/lib/family/view";
 
 /*
- * /p/overview: the parent's landing screen (spec §7D.4 "Overview", wireframe
- * P1). Batch 1: one card per child (course, teacher, next class, this
- * month's classes), what needs the family's attention, and the family's
- * billing. Parents see each class's status and length, never the exact
- * minutes (owner, 27 Nov 2026). A fully funded child is shown with the
- * scholarship card, never a $0 line (spec §7D.3). No sibling discount
- * (PRODUCT decision 2). The rest of the parent portal comes in Batch 3.
+ * /p/overview: the family's landing screen (spec §7D.4 "Overview"; plan
+ * §4.3). Phones first (parents mostly use phones): what needs the family's
+ * attention (no box at all when nothing does), one card per child (course,
+ * teacher, next class in the family's zone, this week, this month's
+ * attendance, where they are, the teacher's latest remark), the latest
+ * report cards, the family's billing in one line per paying child (no
+ * sibling line, PRODUCT decision 2; a fully funded child is a scholarship
+ * card, never a $0 line), and "Enroll another child". Parents see each
+ * class's status and length, never the minutes (owner answer 8).
  */
 
 export const instant = false;
-
-export const metadata = pageMetadata({
-  title: "Overview",
-  description: "Your children's classes, attendance and billing.",
-  path: "/p/overview",
-  robots: { index: false, follow: false },
-});
-
-const DAY = 86_400_000;
-
-function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-card border border-rule p-5 sm:p-6 ${className}`}>{children}</section>;
-}
-
-function ChildCard({ child, teacher, sessions, zone, now }: { child: Student; teacher: Teacher | null; sessions: ClassSession[]; zone: string; now: Date }) {
-  const next = sessions.find((s) => s.state !== "ended");
-  const past = sessions.filter((s) => s.state === "ended");
-  const recent = past.slice(-5).reverse();
-  const monthStart = `${dateIn(now, zone).split(" ").slice(1).join(" ")}`;
-  const thisMonth = past.filter((s) => dateIn(new Date(s.startsAt), zone).endsWith(monthStart));
-  const present = thisMonth.filter((s) => s.status === "present").length;
-  const course = child.courseId ? courseById(child.courseId).label : "Weekend Ilm Program";
-
-  return (
-    <Card>
-      <h2 className="text-heading-lg text-ink">
-        {child.firstName}, {child.age}
-      </h2>
-      <p className="mt-1 text-body text-ink-body">
-        {course} · {child.daysPerWeek} {child.daysPerWeek === 1 ? "day" : "days"} a week · {child.minutes} min
-      </p>
-      {teacher ? <p className="text-ui text-ink-muted">Teacher: {teacher.name}</p> : null}
-
-      <div className="mt-5 rounded-card bg-surface-2 p-4">
-        <p className="text-ui text-ink-muted">Next class</p>
-        {next ? (
-          <p className="mt-1 font-medium text-ink">
-            {next.state === "in_progress" ? "In progress now" : shortDayIn(new Date(next.startsAt), zone)} · {timeWithZone(new Date(next.startsAt), zone)} · {next.minutes} min
-            {next.kind === "makeup" ? " · make-up class" : ""}
-          </p>
-        ) : (
-          <p className="mt-1 text-ink-body">No class scheduled in the next two weeks.</p>
-        )}
-      </div>
-
-      <p className="mt-5 text-ui text-ink-muted">This month</p>
-      <p className="mt-1 text-body text-ink">
-        {thisMonth.length ? `${present} of ${thisMonth.length} classes present` : "No classes yet this month"}
-      </p>
-
-      {recent.length ? (
-        <>
-          <h3 className="mt-5 font-sans text-ui font-medium text-ink-muted">Recent classes</h3>
-          <ul className="mt-2 divide-y divide-rule text-ui">
-            {recent.map((s) => (
-              <li key={s.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
-                <span className="text-ink-body">
-                  {shortDayIn(new Date(s.startsAt), zone)} · {timeWithZone(new Date(s.startsAt), zone)} · {s.minutes} min
-                  {s.kind === "makeup" ? " · make-up" : ""}
-                </span>
-                {s.status ? <AttendanceStatusBadge status={s.status} /> : null}
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
-    </Card>
-  );
-}
-
-function LineRow({ line, name }: { line: BillingLine; name: string }) {
-  const course = courseById(line.courseId).label;
-  return (
-    <li className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3">
-      <span>
-        <span className="font-medium text-ink">{name}</span>
-        <span className="text-ink-body">
-          {" "}
-          · {course} · {line.daysPerWeek} days a week
-        </span>
-        {line.help && line.help.level !== "full" ? (
-          <span className="block text-ui text-ink-muted">
-            Help with fees: {line.help.level}% off the full fee of {usdCents(line.fullCents)}
-          </span>
-        ) : null}
-      </span>
-      <span className="font-medium text-ink tabular-nums">{usdCents(line.monthlyCents)} a month</span>
-    </li>
-  );
-}
+export const metadata = familyMeta("Overview", "/p/overview", "Your children’s classes, attendance, progress and billing.");
 
 export default async function ParentOverviewPage() {
-  const viewer = await requireArea("p", "/p/overview");
-  const data = getData();
-  const now = new Date();
-  const familyId = viewer.familyId ?? "";
-  const [family, children, billing, teachers] = await Promise.all([
-    data.people.family(familyId),
-    data.people.studentsOfFamily(familyId),
-    data.billing.forFamily(familyId),
-    data.people.teachers(),
-  ]);
-  const zone = family?.zone ?? "America/Chicago";
-  const from = new Date(now.getTime() - 35 * DAY);
-  const to = new Date(now.getTime() + 14 * DAY);
-  const sessionsOf = await Promise.all(children.map((c) => data.schedule.forStudent(c.id, from, to)));
-
-  // What needs the family's attention: a teacher who did not come in the last two weeks (and its make-up), a payment problem.
-  const attention: string[] = [];
-  children.forEach((child, i) => {
-    for (const s of sessionsOf[i]) {
-      if (s.status !== "teacher-no-show" || now.getTime() - new Date(s.startsAt).getTime() > 14 * DAY) continue;
-      const makeup = sessionsOf[i].find((m) => m.kind === "makeup" && m.startsAt > s.startsAt);
-      attention.push(
-        `${child.firstName}’s class on ${shortDayIn(new Date(s.startsAt), zone)} was recorded as a teacher no-show. ` +
-          (makeup
-            ? `A make-up class ${makeup.state === "ended" ? "was held" : "is booked"} on ${shortDayIn(new Date(makeup.startsAt), zone)} at ${timeWithZone(new Date(makeup.startsAt), zone)}.`
-            : "Our team will contact you about a make-up class."),
-      );
-    }
-  });
-  if (billing?.status === "past_due") attention.push("Your last payment didn’t go through. Please update your payment method.");
-
-  const firstName = (family?.guardianName ?? viewer.name).split(" ")[0];
-  const nameOf = (id: string) => children.find((c) => c.id === id)?.firstName ?? "";
-  const paid = billing?.lines.filter((l) => l.monthlyCents > 0) ?? [];
-  const funded = billing?.lines.filter((l) => l.help?.level === "full") ?? [];
+  const ctx = await familyContext("/p/overview");
+  const { view, zone, data } = ctx;
+  const now = new Date(view.now);
+  const today = ymdIn(zone, now);
+  const month = today.slice(0, 7);
+  const progress = await Promise.all(view.children.map((c) => data.progress.forStudent(c.id)));
+  const bill = view.billing ? familyBilling(view.billing, view.children, today) : null;
+  const items = attentionItems(view, now, zone, { day: (iso) => shortDayIn(new Date(iso), zone), time: (iso) => timeWithZone(new Date(iso), zone) });
+  if (bill?.notice && bill.notice.tone === "danger") items.unshift({ id: "billing", text: bill.notice.title + ".", href: "/p/billing", link: "See what to do" });
+  const teacher = (id: string | null) => view.teachers.find((t) => t.id === id)?.name ?? null;
+  const firstName = view.profile.guardianName.split(" ")[0];
+  const reports = progress
+    .flatMap((p) => p?.reports ?? [])
+    .sort((a, b) => b.month.localeCompare(a.month))
+    .filter((r, _, all) => r.month === all[0]?.month);
 
   return (
-    <AppShell area="p" title="Overview" current="/p/overview" account={viewer} preview={data.mode === "mock"}>
-      <h1 className="font-display text-display-md font-medium text-ink">As-salamu alaykum, {firstName}</h1>
-      <p className="mt-2 text-body text-ink-body">
-        {longDateIn(now, zone)} · {hijriIn(now, zone)}
-      </p>
+    <FamilyShell ctx={ctx} title="Overview" current="/p/overview">
+      <div className="space-y-8">
+        <div className="space-y-4">
+          <div>
+            <h1 className="font-display text-heading-xl font-medium text-ink md:text-display-md">As-salamu alaykum, {firstName}</h1>
+            <p className="mt-1 text-body text-ink-body">
+              {longDateIn(now, zone)} · {hijriIn(now, zone)}
+            </p>
+          </div>
+          <ChildSwitcher items={view.children} current="all" />
+        </div>
 
-      {attention.length ? (
-        <section aria-labelledby="attention" className="mt-8 rounded-card bg-warning-tint p-5">
-          <h2 id="attention" className="flex items-center gap-2 font-sans text-body font-medium text-ink">
-            <CircleAlert aria-hidden="true" strokeWidth={1.5} className="size-5 text-warning" />
-            Needs your attention
-          </h2>
-          <ul className="mt-2 list-disc space-y-1 pl-7 text-ui text-ink-body">
-            {attention.map((a) => (
-              <li key={a}>{a}</li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+        {items.length ? (
+          <section aria-labelledby="attention-title" className="rounded-card bg-warning-tint p-5">
+            <h2 id="attention-title" className="flex items-center gap-2 font-sans text-body font-medium text-ink">
+              <CircleAlert aria-hidden="true" strokeWidth={1.5} className="size-5 text-warning" />
+              Needs your attention
+            </h2>
+            <ul className="mt-2 divide-y divide-warning/20">
+              {items.map((a) => (
+                <li key={a.id} className="flex flex-wrap items-center justify-between gap-x-4 py-2 text-ui text-ink-body">
+                  <span className="min-w-0 flex-1 basis-64 py-1">{a.text}</span>
+                  <MoreLink href={a.href}>{a.link}</MoreLink>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-2">
-        {children.map((child, i) =>
-          child.status === "archived" ? null : (
-            <ChildCard key={child.id} child={child} teacher={teachers.find((t) => t.id === child.teacherId) ?? null} sessions={sessionsOf[i]} zone={zone} now={now} />
-          ),
-        )}
-      </div>
-
-      {billing ? (
-        <Card className="mt-8">
-          <h2 className="text-heading-lg text-ink">Billing</h2>
-          {paid.length ? (
-            <>
-              <ul className="mt-2 divide-y divide-rule">
-                {paid.map((l) => (
-                  <LineRow key={l.studentId} line={l} name={nameOf(l.studentId)} />
-                ))}
-              </ul>
-              <p className="mt-2 flex flex-wrap items-baseline justify-between gap-x-4 border-t border-ink pt-3 text-body">
-                <span className="font-medium text-ink">Monthly total</span>
-                <span className="font-medium text-ink tabular-nums">{usdCents(billing.monthlyCents)}</span>
-              </p>
-              <p className="mt-3 text-ui text-ink-body">
-                {billing.nextChargeOn ? `Next payment on ${ymdText(billing.nextChargeOn)}` : "No payment is scheduled"}
-                {billing.method ? ` · ${billing.method.brand} ending ${billing.method.last4}` : ""}
-              </p>
-            </>
-          ) : null}
-          {funded.map((l) => (
-            <div key={l.studentId} className="mt-4 flex gap-3 rounded-card bg-surface-2 p-4">
-              <HeartHandshake aria-hidden="true" strokeWidth={1.5} className="mt-0.5 size-5 shrink-0 text-accent-strong" />
-              <div className="text-ui">
-                <p className="font-medium text-ink">{l.help?.fund === "zakat" ? "Zakat scholarship" : "Scholarship"}</p>
-                <p className="mt-1 text-ink-body">
-                  {nameOf(l.studentId)}’s classes are fully funded by our {l.help?.fund === "zakat" ? "Zakat " : ""}scholarship fund. There is nothing to pay.
+        <div className="grid gap-6 lg:grid-cols-2">
+          {view.children.map((child, i) => {
+            const mine = view.sessions.filter((s) => s.studentId === child.id);
+            const next = mine.find((s) => s.state !== "ended");
+            const stats = monthStats(mine, month, zone);
+            const p = progress[i];
+            const course = child.courseId ? courseById(child.courseId).label : "Weekend Ilm Program";
+            const remark = p?.remarks[0];
+            return (
+              <section key={child.id} aria-labelledby={`child-${child.id}`} className="flex flex-col rounded-card border border-rule p-5 sm:p-6">
+                <h2 id={`child-${child.id}`} className="font-display text-heading-lg font-medium text-ink">
+                  {child.firstName}
+                  <span className="font-sans text-body font-normal text-ink-muted">, {child.age}</span>
+                </h2>
+                <p className="mt-1 text-ui text-ink-body">
+                  {course} · {child.daysPerWeek} {child.daysPerWeek === 1 ? "day" : "days"} a week · {child.minutes} min
+                  {teacher(child.teacherId) ? ` · ${teacher(child.teacherId)}` : ""}
                 </p>
-              </div>
+                {child.status === "left" ? <p className="mt-2 text-ui text-ink-muted">Classes have ended. Their reports and receipts stay here.</p> : null}
+
+                <div className="mt-4 rounded-card bg-surface-2 p-4">
+                  <p className="text-ui text-ink-muted">Next class</p>
+                  {next ? (
+                    <p className="mt-1 font-medium text-ink tabular-nums">
+                      {next.state === "in_progress" ? "In class now" : shortDayIn(new Date(next.startsAt), zone)} · {timeWithZone(new Date(next.startsAt), zone)} · {next.minutes} min
+                      {next.kind === "makeup" ? " · make-up class" : ""}
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-ink-body">No class in the next two weeks.</p>
+                  )}
+                </div>
+
+                <div className="mt-4">
+                  <p className="text-ui text-ink-muted">This week</p>
+                  <div className="mt-1">
+                    <WeekStrip sessions={mine} zone={zone} today={today} label={`${child.firstName}’s classes this week`} />
+                  </div>
+                </div>
+
+                <dl className="mt-4 grid grid-cols-2 gap-4">
+                  <div>
+                    <dt className="text-ui text-ink-muted">{monthLong(month).split(" ")[0]} so far</dt>
+                    <dd className="mt-0.5 text-body text-ink tabular-nums">{stats.held ? `${stats.attended} of ${stats.held} classes attended` : "No classes yet"}</dd>
+                  </div>
+                  {p?.tracks[0] ? (
+                    <div>
+                      <dt className="text-ui text-ink-muted">{p.tracks[0].label}</dt>
+                      <dd className="mt-0.5 text-body text-ink">{p.tracks[0].current}</dd>
+                    </div>
+                  ) : null}
+                </dl>
+
+                {ctx.preview && (p?.tracks[0] || remark) ? <p className="mt-3 text-ui-sm text-ink-muted">Preview: sample progress and teacher’s note.</p> : null}
+                {remark ? (
+                  <figure className="mt-4 border-t border-rule pt-4">
+                    <blockquote className="text-ui text-pretty text-ink-body">“{remark.text}”</blockquote>
+                    <figcaption className="mt-1 text-ui-sm text-ink-muted">{remark.teacher}</figcaption>
+                  </figure>
+                ) : null}
+                <div className="mt-auto pt-2">
+                  <MoreLink href={`/p/children/${child.id}`}>{child.firstName}’s classes and progress</MoreLink>
+                </div>
+              </section>
+            );
+          })}
+        </div>
+
+        {reports.length ? (
+          <Section title="Latest reports" id="reports" actions={<MoreLink href="/p/reports">All reports</MoreLink>}>
+            <ul className="divide-y divide-rule">
+              {reports.map((r) => (
+                <li key={r.id} className="flex flex-wrap items-center justify-between gap-x-4 py-1">
+                  <span className="text-ui text-ink-body">
+                    <span className="font-medium text-ink">{view.children.find((c) => c.id === r.studentId)?.firstName}</span> · {monthLong(r.month)} · {r.attended} of {r.classes} classes
+                  </span>
+                  <MoreLink href={`/p/reports/${r.id}`}>
+                    Read the report<span className="sr-only"> for {view.children.find((c) => c.id === r.studentId)?.firstName}, {monthLong(r.month)}</span>
+                  </MoreLink>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        ) : null}
+
+        {bill ? (
+          <Section title="Billing" id="billing" actions={<MoreLink href="/p/billing">Manage billing</MoreLink>}>
+            <div className="space-y-4">
+              {bill.notice && bill.notice.tone !== "danger" ? <BillingNoticeBox notice={{ ...bill.notice, actions: [] }} headingLevel={3} /> : null}
+              {bill.lines.length ? (
+                <>
+                  <ul className="divide-y divide-rule">
+                    {bill.lines.map((l) => (
+                      <li key={l.studentId} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3">
+                        <span className="min-w-0">
+                          <span className="font-medium text-ink">{l.name}</span>
+                          <span className="text-ink-body"> · {l.course}</span>
+                          {l.help ? (
+                            <span className="block text-ui text-ink-muted">
+                              {helpText(l.help)} · {usd(l.fullCents)} → {usd(l.monthlyCents)}
+                            </span>
+                          ) : null}
+                        </span>
+                        <span className="font-medium text-ink tabular-nums">{usd(l.monthlyCents)} a month</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-ui text-ink-body">
+                    {bill.nextCharge ? (
+                      <>
+                        Next payment <span className="font-medium text-ink">{usd(bill.nextCharge.totalCents)}</span> on <span className="font-medium text-ink">{dayText(bill.nextCharge.on)}</span>
+                      </>
+                    ) : (
+                      "No payment is scheduled."
+                    )}
+                    {bill.method ? ` · ${bill.method.brand} ending ${bill.method.last4}` : ""}
+                  </p>
+                </>
+              ) : null}
+              {bill.scholarships.map((sc) => (
+                <ScholarshipCard key={sc.studentId} name={sc.name} course={sc.course} fund={sc.fund} compact />
+              ))}
             </div>
-          ))}
-        </Card>
-      ) : null}
-    </AppShell>
+          </Section>
+        ) : null}
+
+        <section aria-labelledby="sibling-title" className="flex flex-wrap items-center justify-between gap-4 rounded-card bg-surface-2 p-5 sm:p-6">
+          <div className="min-w-0 flex-1 basis-72">
+            <h2 id="sibling-title" className="font-display text-heading-md font-medium text-ink">
+              Another child ready to learn?
+            </h2>
+            <p className="mt-1 max-w-measure text-ui text-ink-body">
+              We fill in your details; you tell us about your child. Their classes join your family’s one billing account, and you can ask for help with the fee as always.
+            </p>
+          </div>
+          <EnrollSibling seed={siblingSeed(view.family, view.profile)} />
+        </section>
+
+        <p className="text-ui text-ink-muted">
+          Questions? <Link href="/p/messages/new" className="inline-flex min-h-11 items-center text-link underline underline-offset-2">Message our team</Link>.
+        </p>
+      </div>
+    </FamilyShell>
   );
 }

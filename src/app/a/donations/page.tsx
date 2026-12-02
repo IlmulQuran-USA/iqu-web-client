@@ -54,7 +54,7 @@ export default async function DonationsPage({ searchParams }: SearchParams) {
         ]}
       />
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_1fr]">
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Panel title="Net per month">
           <Bars title="Net donations, last 12 months (USD)" rows={months.map((m) => ({ label: month(m.month), value: m.net }))} format={money} />
         </Panel>
@@ -147,7 +147,7 @@ export default async function DonationsPage({ searchParams }: SearchParams) {
                   </div>
                   <div>
                     <dt className="inline text-ink-muted">Receipt: </dt>
-                    <dd className="inline">{d.receiptUrl ? <a href={d.receiptUrl} target="_blank" rel="noopener noreferrer" className="text-link underline">open on Zeffy ↗</a> : "on Zeffy (preview: none)"}</dd>
+                    <dd className="inline">{d.receiptUrl ? <a href={d.receiptUrl} target="_blank" rel="noopener noreferrer" className="text-link underline">open on Zeffy ↗</a> : ctx.preview ? "on Zeffy (none in the preview)" : "on Zeffy"}</dd>
                   </div>
                 </dl>
               </details>

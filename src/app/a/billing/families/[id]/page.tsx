@@ -11,6 +11,7 @@ import { courseById } from "@/content/pricing";
 import { MESSAGE_KINDS, messageKindFor, paymentMessage, whatsappHref } from "@/lib/admin/messages";
 import { billingAdminGate, billingRuns, REFUND_REASONS, STOP_REASONS } from "@/lib/admin/ops";
 import { ACTION_LABEL } from "@/lib/admin/tables";
+import { confirmLinkClaims, linkSecret, signLink } from "@/lib/family/signed-link";
 
 /*
  * /a/billing/families/[id]: the family page (live plugin P7). Header with
@@ -73,6 +74,19 @@ export default async function FamilyPage({ params }: { params: Promise<{ id: str
   const years = [...new Set(payments.map((p) => p.month.slice(0, 4)))];
   const owed = b.owedMonths.reduce((sum, m) => sum + m.amountCents, 0);
   const events = (fa?.events ?? []).slice(0, 50);
+  // Batch 3: the family’s own messages (from /p/messages) and their Friday answers.
+  const threads = s.threads
+    .filter((t) => t.familyId === id)
+    .sort((x, y) => (y.messages.at(-1)?.at ?? "").localeCompare(x.messages.at(-1)?.at ?? ""));
+  const waiting = (t: (typeof threads)[number]) => t.messages.at(-1)?.from === "parent";
+  const weeks = s.confirmations
+    .filter((c) => c.familyId === id)
+    .sort((x, y) => y.week.localeCompare(x.week))
+    .slice(0, 6);
+  // On the preview only: the family’s signed link for an unanswered week, to try the signed-out page.
+  const secret = ctx.preview ? linkSecret() : null;
+  const links = new Map<string, string>();
+  if (secret) for (const c of weeks.filter((w) => !w.answer)) links.set(c.week, `/p/confirm/${c.week}?t=${await signLink(confirmLinkClaims(id, c.week), secret)}`);
   const trail = s.audit.filter((a) => a.entityId === id || b.payments.some((p) => p.id === a.entityId));
 
   return (
@@ -114,8 +128,8 @@ export default async function FamilyPage({ params }: { params: Promise<{ id: str
         ]}
       />
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_24rem]">
-        <div className="space-y-6">
+      <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+        <div className="min-w-0 space-y-6">
           {fa?.alerts.filter((a) => !a.reviewed).map((a) => (
             <div key={a.id} className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-warning-tint p-4 text-ui">
               <span className="text-ink">{a.kind === "amount_mismatch" ? "The amount in Stripe does not match the fees here. Check the lines below, then mark as reviewed." : "Two subscriptions exist for this family."}</span>
@@ -235,7 +249,7 @@ export default async function FamilyPage({ params }: { params: Promise<{ id: str
                                 trigger="Refund"
                                 triggerVariant="ghost"
                                 title={`Refund ${month(p.month)}`}
-                                description={`Paid ${money(p.amountCents)} on ${day(p.on)}; up to ${money(left)} can be refunded. In the preview nothing is refunded.`}
+                                description={`Paid ${money(p.amountCents)} on ${day(p.on)}; up to ${money(left)} can be refunded.${ctx.preview ? " In the preview nothing is refunded." : ""}`}
                                 hidden={{ k: "fam.refund", familyId: id, paymentId: p.id, done: "Refund recorded. Preview: nothing was refunded." }}
                                 submit="Refund"
                                 danger
@@ -294,6 +308,50 @@ export default async function FamilyPage({ params }: { params: Promise<{ id: str
         <div className="space-y-6">
           <Panel title="Message to the family">
             <CopyMessageCard options={messages} initial={messageKindFor(b)} familyId={id} preview={ctx.preview} />
+          </Panel>
+          <Panel title="Messages from this family" id="family-messages">
+            {threads.length === 0 ? (
+              <p className="text-ui text-ink-muted">No messages yet.</p>
+            ) : (
+              <ul className="divide-y divide-rule">
+                {threads.map((t) => (
+                  <li key={t.id}>
+                    <Link href={`/a/messages?thread=${t.id}`} className="block min-h-11 py-2 text-ui hov:bg-surface-2">
+                      <span className="block font-medium text-ink">{t.subject}</span>
+                      <span className="block text-ui-xs text-ink-muted">
+                        {when(t.messages.at(-1)?.at)} · {waiting(t) ? "Waiting for our reply" : "Answered"}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+          <Panel title="Weekly confirmations" id="weeks">
+            {weeks.length === 0 ? (
+              <p className="text-ui text-ink-muted">No weeks to confirm yet.</p>
+            ) : (
+              <ul className="space-y-3 text-ui">
+                {weeks.map((c) => (
+                  <li key={c.week} className="text-ink-body">
+                    <span className="block text-ui-xs text-ink-muted">
+                      {day(c.from)} to {day(c.to)}
+                    </span>
+                    {c.answer ? (
+                      <StatusChip status={c.answer.ok ? "confirmed" : "disputed"} tone={c.answer.ok ? "success" : "warning"} label={c.answer.ok ? "Confirmed" : "Something was wrong"} />
+                    ) : (
+                      <span>No answer yet</span>
+                    )}
+                    {c.answer?.comment ? <span className="mt-1 block text-ink">“{c.answer.comment}”</span> : null}
+                    {links.get(c.week) ? (
+                      <Link href={links.get(c.week) as string} className="mt-1 flex min-h-11 items-center text-link underline underline-offset-2">
+                        Open the family’s link (preview)
+                      </Link>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
           </Panel>
           <Panel title="Payment link">
             <div className="flex flex-col items-start gap-3">

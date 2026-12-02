@@ -3,6 +3,8 @@ import type { AdminSnapshot, AuditEntry, Coupon, RegistrationRecord } from "../.
 import type { BillingAccount, BillingStatus, Fund, HelpLevel } from "../../data/contracts/billing.ts";
 import type { RegistrationStatus } from "../../data/contracts/registrations.ts";
 import type { Role } from "../auth/session.ts";
+import type { FamilyOpBody } from "../../data/contracts/family.ts";
+import { applyFamilyOp, FAMILY_OPS, type FamilyOp } from "../family/ops.ts";
 import { COUPON_PATTERN } from "./coupons.ts";
 
 /*
@@ -86,7 +88,7 @@ export type OpBody =
   | { k: "flag.resolve"; target: string; note: string };
 
 /** The op's own id, time and author; an op body never has an "id" field of its own (it would be overwritten), so targets are named "target". */
-export type Op = OpBody & { id: string; at: string; actor: string; roles: Role[] };
+export type Op = (OpBody | FamilyOpBody) & { id: string; at: string; actor: string; roles: Role[] };
 
 /** One student from a checked import file (src/lib/admin/import.ts): only rows that passed the checks. */
 export type ImportRow = {
@@ -411,6 +413,13 @@ function nextRef(s: AdminSnapshot): string {
 export { nextRef };
 
 export function applyOp(s: AdminSnapshot, op: Op): void {
+  // A family's own change (portal Batch 3): src/lib/family/ops.ts.
+  if (FAMILY_OPS.has(op.k as FamilyOpBody["k"])) return applyFamilyOp(s, op as FamilyOp);
+  const body = op as OpBody & { id: string; at: string; actor: string; roles: Role[] };
+  return applyAdminOp(s, body);
+}
+
+function applyAdminOp(s: AdminSnapshot, op: OpBody & { id: string; at: string; actor: string; roles: Role[] }): void {
   const r = "ref" in op ? reg(s, op.ref) : undefined;
   switch (op.k) {
     case "reg.status":

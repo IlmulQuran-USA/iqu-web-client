@@ -28,7 +28,7 @@ export function Facts({ items, columns = 2 }: { items: [string, ReactNode][]; co
       {items.map(([label, value]) => (
         <div key={label} className="rounded-input bg-surface-2 px-3 py-2">
           <dt className="text-ui-xs text-ink-muted">{label}</dt>
-          <dd className="mt-0.5 text-ui text-ink">{value === null || value === undefined || value === "" ? "—" : value}</dd>
+          <dd className="mt-0.5 text-ui [overflow-wrap:anywhere] text-ink">{value === null || value === undefined || value === "" ? "—" : value}</dd>
         </div>
       ))}
     </dl>

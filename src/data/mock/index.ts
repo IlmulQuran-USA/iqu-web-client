@@ -1,7 +1,9 @@
 import type { DataSource, OpStore } from "../contracts/index.ts";
 import { createMockAdmin, memoryStore } from "./admin-repo.ts";
 import { buildDataset, type Dataset } from "./build.ts";
-import { mockEnrollment } from "./enrollment.ts";
+import { createMockEnrollment } from "./enrollment.ts";
+import { createMockFamily } from "./family-repo.ts";
+import { createMockProgress } from "./progress.ts";
 
 /*
  * The mock adapter (SERVER ONLY): the DataSource over the invented data set.
@@ -47,7 +49,10 @@ export function createMockSource(clock: () => Date = () => new Date(), store: Op
     registrations: {
       list: async () => data().registrations,
     },
-    enrollment: mockEnrollment,
+    // A sibling is recognised by the family's email, as the live route does (route.ts "sibling").
+    enrollment: createMockEnrollment((email) => data().families.some((f) => f.email === email.trim().toLowerCase())),
     admin,
+    family: createMockFamily(admin, store, clock, data),
+    progress: createMockProgress(data),
   };
 }

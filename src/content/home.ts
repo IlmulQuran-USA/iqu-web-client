@@ -222,7 +222,8 @@ export const progressSection = {
   },
   /*
    * The parent dashboard (owner, 21 Nov 2026): Playwright screenshots of
-   * /preview/parent-dashboard with sample data, visible screen only, fonts
+   * /preview/parent-dashboard (retired 2 Dec 2026; re-take from /p/overview
+   * signed in as the preview parent) with sample data, visible screen only, fonts
    * loaded, animations off: 1280 × 800 at 2× and 393 × 852 at 3×, WebP at
    * quality 90. Re-take them when the dashboard changes, and bump the file
    * name (-v2, -v3…) so no cache serves the old ones. Sample: shown for admin

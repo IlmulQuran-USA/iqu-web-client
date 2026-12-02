@@ -1,6 +1,7 @@
 import { courseById } from "../../content/pricing.ts";
 import { homeHero } from "../../content/home-hero.ts";
 import { couponCode, rand6 } from "../../lib/admin/coupons.ts";
+import type { FamilyProfile, WeekConfirmation } from "../contracts/family.ts";
 import type {
   AdminSnapshot,
   AuditEntry,
@@ -314,6 +315,16 @@ export function buildAdmin(d: Dataset, now: Date): AdminSnapshot {
       readUpTo: "m2",
     },
     {
+      id: "th-4",
+      familyId: "f-siddiqui",
+      subject: "Maryam: classes over the winter break",
+      messages: [
+        { id: "m1", from: "parent", name: "Amina Siddiqui", at: at(addDays(anchor, -12), "01:40"), text: "As-salamu alaykum. We travel for two weeks in late December. Can Maryam pause her classes, and will her scholarship stay the same?" },
+        { id: "m2", from: "admin", name: "Preview Admin", at: at(addDays(anchor, -11), "15:20"), text: "Wa alaykum as-salam, Amina. Yes: tell us the dates and we will pause her classes. Her scholarship stays exactly as it is." },
+      ],
+      readUpTo: "m2",
+    },
+    {
       id: "th-2",
       familyId: "f-02",
       subject: "Changing class days",
@@ -376,6 +387,32 @@ export function buildAdmin(d: Dataset, now: Date): AdminSnapshot {
     after: after as string | null,
   }));
 
+  /* ── Families' own profiles and weekly confirmations (portal Batch 3) ── */
+  const profiles: FamilyProfile[] = d.families.map((f) => {
+    const reg = registrations.find((r) => r.familyId === f.id);
+    const on = { email: true, inApp: true };
+    return { familyId: f.id, guardianName: f.guardianName, email: f.email, phone: reg?.whatsapp ?? "", zone: f.zone, notify: { class_change: { ...on }, missed_class: { ...on }, payment: { ...on }, report: { email: false, inApp: true }, message: { ...on } } };
+  });
+  // Last week (Monday to Sunday, CT) and the week before, per family with classes in them. Amina's last week waits for an answer.
+  const dow = (new Date(`${anchor}T12:00:00Z`).getUTCDay() + 6) % 7; // Monday = 0
+  const confirmations: WeekConfirmation[] = [];
+  for (const back of [1, 2]) {
+    const from = addDays(anchor, -dow - 7 * back);
+    const to = addDays(from, 6);
+    for (const f of d.families) {
+      const kids = d.students.filter((x) => x.familyId === f.id && x.status === "active");
+      const classes = kids
+        .map((k) => {
+          const mine = d.sessions.filter((x) => x.studentId === k.id && x.startsAt.slice(0, 10) >= from && x.startsAt.slice(0, 10) <= to && x.state === "ended");
+          return { studentId: k.id, firstName: k.firstName, scheduled: mine.length, held: mine.filter((x) => x.status === "present" || x.status === "partial" || x.status === "technical-issue").length, classLength: k.minutes };
+        })
+        .filter((c) => c.scheduled > 0);
+      if (!classes.length) continue;
+      const answered = back === 2 || (f.id !== "f-siddiqui" && hash(`wk-${f.id}`) % 3 !== 0);
+      confirmations.push({ week: isoWeek(from), familyId: f.id, from, to, classes, answer: answered ? { at: at(addDays(to, 1), "20:15"), ok: hash(`wka-${f.id}`) % 9 !== 0, comment: null } : null });
+    }
+  }
+
   return {
     now: now.toISOString(),
     anchor,
@@ -408,6 +445,20 @@ export function buildAdmin(d: Dataset, now: Date): AdminSnapshot {
       lastDonationSync: at(anchor, "12:00"),
     },
     sessions: d.sessions,
+    profiles,
+    // Amina has read the team's earlier replies; a reply sent in this session shows as new.
+    noticesRead: { "f-siddiqui": ["n-msg-th-1-m2", "n-msg-th-4-m2"] },
+    confirmations,
   };
+}
+
+/** "2026-W48" for the ISO week a YYYY-MM-DD day falls in. */
+export function isoWeek(ymd: string): string {
+  const d = new Date(`${ymd}T12:00:00Z`);
+  const day = (d.getUTCDay() + 6) % 7;
+  d.setUTCDate(d.getUTCDate() - day + 3); // the Thursday of this week decides the year
+  const jan4 = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
+  const week = 1 + Math.round(((d.getTime() - jan4.getTime()) / 86_400_000 - 3 + ((jan4.getUTCDay() + 6) % 7)) / 7);
+  return `${d.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
 }
 

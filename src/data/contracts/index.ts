@@ -1,6 +1,8 @@
 import type { Actor, Op, OpBody } from "../../lib/admin/ops.ts";
 import type { AdminSnapshot } from "./admin.ts";
 import type { BillingRepo } from "./billing.ts";
+import type { FamilyRepo } from "./family.ts";
+import type { ProgressRepo } from "./progress.ts";
 import type { PeopleRepo } from "./people.ts";
 import type { EnrollmentWriter, RegistrationsRepo } from "./registrations.ts";
 import type { ScheduleRepo } from "./schedule.ts";
@@ -40,10 +42,16 @@ export type DataSource = {
   registrations: RegistrationsRepo;
   enrollment: EnrollmentWriter;
   admin: AdminRepo;
+  /** The signed-in family's own view and changes (Batch 3; src/data/contracts/family.ts). */
+  family: FamilyRepo;
+  /** Sabaq / Sabqi / Manzil, remarks, homework, reports. SOURCE PENDING: src/data/contracts/progress.ts. */
+  progress: ProgressRepo;
 };
 
 export * from "./admin.ts";
 export * from "./billing.ts";
+export * from "./family.ts";
 export * from "./people.ts";
+export * from "./progress.ts";
 export * from "./registrations.ts";
 export * from "./schedule.ts";

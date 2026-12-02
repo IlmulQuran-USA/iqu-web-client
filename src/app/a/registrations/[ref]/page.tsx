@@ -75,7 +75,7 @@ export default async function RegistrationPage({ params }: { params: Promise<{ r
               {open.map((x) => (
                 <StatusChip key={x.id} status="review" label={`Review: ${x.reason.replace(/_/g, " ")}`} />
               ))}
-              {r.dob ? <StatusChip status="dob" tone={birthday ? "success" : "neutral"} label={birthday ? `Birthday today · ${r.age}` : `Age ${r.age}`} /> : null}
+              {r.dob ? <StatusChip status="dob" tone={birthday ? "info" : "neutral"} label={birthday ? `Birthday today · ${r.age}` : `Age ${r.age}`} /> : null}
             </p>
           </div>
         </div>
@@ -86,7 +86,8 @@ export default async function RegistrationPage({ params }: { params: Promise<{ r
             <ActionDialog
               trigger="Archive"
               title={`Archive ${name}?`}
-              description={runs && isMonthly ? "Billing is running for this family: stop billing first." : "The record moves to the Archived view. Nothing is deleted."}
+              description="The record moves to the Archived view. Nothing is deleted."
+              disabledReason={runs && isMonthly ? "Billing is running for this family: stop billing first." : undefined}
               hidden={{ k: "reg.archive", ref, archived: true, done: "Archived." }}
               submit="Archive"
             />
@@ -107,8 +108,8 @@ export default async function RegistrationPage({ params }: { params: Promise<{ r
         </div>
       </header>
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">
-        <div className="space-y-6">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-w-0 space-y-6">
           {isMonthly ? (
             <Panel title="Course and tuition" id="tuition">
               <div className="space-y-5">
@@ -143,7 +144,7 @@ export default async function RegistrationPage({ params }: { params: Promise<{ r
                 />
 
                 <div className="flex flex-wrap gap-2">
-                  <ActionDialog trigger={r.courseId ? "Change course" : "Set course"} title={r.courseId ? "Change course" : "Set course"} description={runs && r.courseId ? "Billing is running: stop billing before changing the course." : "The price is worked out again from the published fees."} hidden={{ k: "reg.course", ref, done: "Course saved." }} submit="Save course">
+                  <ActionDialog trigger={r.courseId ? "Change course" : "Set course"} title={r.courseId ? "Change course" : "Set course"} description="The price is worked out again from the published fees." disabledReason={runs && r.courseId ? "Billing is running: stop billing before changing the course." : undefined} hidden={{ k: "reg.course", ref, done: "Course saved." }} submit="Save course">
                     <div className="grid gap-3 sm:grid-cols-2">
                       <Field label="Course">
                         <select name="courseId" defaultValue={r.courseId ?? ""} className={inputClass}>
@@ -205,7 +206,7 @@ export default async function RegistrationPage({ params }: { params: Promise<{ r
                       <ReasonFields />
                     </ActionDialog>
                   ) : (
-                    <ActionDialog trigger="Apply coupon" title="Apply a coupon" description={coupons.length ? "Active coupons for this course." : "No active coupon fits this course."} hidden={{ k: "reg.coupon", ref, done: "Coupon applied." }} submit="Apply coupon">
+                    <ActionDialog trigger="Apply coupon" title="Apply a coupon" description="Active coupons for this course." disabledReason={coupons.length ? undefined : "No active coupon fits this course."} hidden={{ k: "reg.coupon", ref, done: "Coupon applied." }} submit="Apply coupon">
                       <Field label="Coupon">
                         <select name="code" className={inputClass}>
                           {coupons.map((c) => (
@@ -219,7 +220,7 @@ export default async function RegistrationPage({ params }: { params: Promise<{ r
                     </ActionDialog>
                   )}
 
-                  <ActionDialog trigger="Add to family billing" title="Add to a family's billing (sibling)" description="One subscription per family, one line per child, no sibling discount. At most 6 children." hidden={{ k: "reg.family", ref, done: "Added to the family's billing." }} submit="Add">
+                  <ActionDialog trigger="Add to family billing" title="Add to a family's billing (sibling)" description="One subscription per family, one line per child, no sibling discount. At most 6 children." disabledReason={families.length ? undefined : "There is no other family billing to add to."} hidden={{ k: "reg.family", ref, done: "Added to the family's billing." }} submit="Add">
                     <Field label="Family">
                       <select name="familyId" className={inputClass}>
                         {families.map((f) => (
@@ -274,7 +275,7 @@ export default async function RegistrationPage({ params }: { params: Promise<{ r
               <p className="mb-4 text-ui text-ink-muted">No class yet. Assign a teacher and paste the Zoom meeting link created by hand (the Zoom API is not connected yet).</p>
             )}
             <div className="mt-4">
-              <ActionForm hidden={{ k: "reg.class", ref }} submit={r.classSetup ? "Update the class" : "Enrol student"} done="Class saved." variant={r.classSetup ? "secondary" : "primary"}>
+              <ActionForm hidden={{ k: "reg.class", ref }} submit={r.classSetup ? "Update the class" : "Enroll student"} done="Class saved." variant={r.classSetup ? "secondary" : "primary"}>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label="Teacher">
                     <select name="teacherId" defaultValue={r.classSetup?.teacherId ?? ""} className={inputClass}>

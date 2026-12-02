@@ -1,0 +1,63 @@
+import { validateFamilyOp, type FamilyOp } from "../../lib/family/ops.ts";
+import { buildNotices } from "../../lib/family/notices.ts";
+import type { Op } from "../../lib/admin/ops.ts";
+import type { AdminSnapshot } from "../contracts/admin.ts";
+import type { FamilyRepo, FamilySession, FamilyView } from "../contracts/family.ts";
+import type { AdminRepo, OpStore } from "../contracts/index.ts";
+import type { Dataset } from "./build.ts";
+import { buildProgress } from "./progress.ts";
+
+/*
+ * The family repository over the mock data (SERVER ONLY; portal Batch 3).
+ * It reads the same snapshot as the admin, with the session's changes
+ * applied, so a parent's message is in the admin's inbox and on that
+ * family's page as soon as it is sent (owner answer 7), and the admin's
+ * reply is in the family's messages. Each view is cut down to one family:
+ * that family's children, their teachers (name only), their classes (status
+ * and length, never the Zoom minutes: owner answer 8), its billing, its
+ * threads, its notices and its weekly confirmations. Nothing is sent.
+ */
+
+const randomId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`).replace(/-/g, "").slice(0, 12);
+
+/** One family's slice of the snapshot. Exported for the role-guard tests. */
+export function familySlice(snap: AdminSnapshot, familyId: string, data: Dataset | null): FamilyView | null {
+  const family = snap.families.find((f) => f.id === familyId);
+  const profile = snap.profiles.find((p) => p.familyId === familyId);
+  if (!family || !profile) return null;
+  const children = snap.students.filter((s) => s.familyId === familyId && s.status !== "archived");
+  const ids = new Set(children.map((c) => c.id));
+  const teacherIds = new Set(children.map((c) => c.teacherId).filter(Boolean));
+  const teachers = snap.teachers.filter((t) => teacherIds.has(t.id)).map((t) => ({ id: t.id, name: t.name, gender: t.gender }));
+  // The overlap is dropped here, at the edge: no family page can show it.
+  const sessions: FamilySession[] = snap.sessions
+    .filter((s) => ids.has(s.studentId))
+    .map((s) => ({ id: s.id, studentId: s.studentId, teacherId: s.teacherId, courseId: s.courseId, startsAt: s.startsAt, minutes: s.minutes, kind: s.kind, state: s.state, status: s.status }));
+  const billing = snap.billing.find((b) => b.familyId === familyId) ?? null;
+  const threads = snap.threads.filter((t) => t.familyId === familyId);
+  const confirmations = snap.confirmations.filter((c) => c.familyId === familyId);
+  const reports = data ? children.flatMap((c) => buildProgress(data, c.id)?.reports ?? []) : [];
+  const now = new Date(snap.now);
+  const notices = buildNotices({ now, zone: profile.zone, children, sessions, billing, threads, confirmations, reports, read: snap.noticesRead[familyId] ?? [] });
+  return { now: snap.now, profile, family, children, teachers, sessions, billing, threads, notices, confirmations };
+}
+
+export function createMockFamily(admin: AdminRepo, store: OpStore, clock: () => Date, data: () => Dataset): FamilyRepo {
+  return {
+    async view(familyId) {
+      return familySlice(await admin.snapshot(), familyId, data());
+    },
+    async apply(body, actor) {
+      const snap = await admin.snapshot();
+      const error = validateFamilyOp(body, snap, actor);
+      if (error) return { ok: false, error };
+      const op = { ...body, id: randomId(), at: clock().toISOString(), actor: actor.name, roles: ["parent"] } as FamilyOp;
+      const saved = await store.append(op as unknown as Op);
+      return saved === true ? { ok: true, id: op.id } : { ok: false, error: saved };
+    },
+    async confirmation(familyId, week) {
+      const snap = await admin.snapshot();
+      return snap.confirmations.find((c) => c.familyId === familyId && c.week === week) ?? null;
+    },
+  };
+}

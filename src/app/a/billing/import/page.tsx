@@ -25,7 +25,7 @@ export default async function ImportPage() {
         / Import
       </nav>
       <PageHeader title="Import students" lead="Add many current students from a spreadsheet. Nothing is saved until you check the file and press Import. Imported students are existing students: no free month." />
-      <ImportFlow sample={sample} />
+      <ImportFlow sample={sample} preview={ctx.preview} />
       <details className="mt-8 rounded-card border border-rule p-5">
         <summary className="inline-flex min-h-11 cursor-pointer items-center font-display text-heading-md text-ink">The columns ({COLUMNS.length}; {COLUMNS.filter((c) => c[1]).length} required)</summary>
         <div className="mt-3 overflow-x-auto">

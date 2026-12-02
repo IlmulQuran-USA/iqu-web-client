@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { adminContext, AdminShell, adminMeta } from "@/components/admin/AdminPage";
-import { money, when } from "@/components/admin/format";
+import { day, money, when } from "@/components/admin/format";
 import { Bars, Kpis, PageHeader, Panel } from "@/components/admin/Panel";
 import { StatusChip } from "@/components/admin/StatusChip";
 import { CopyButton } from "@/components/ui/CopyButton";
@@ -69,14 +69,14 @@ export default async function OverviewPage() {
           </ul>
         </Panel>
         <Panel title="Enrollments per week">
-          <Bars title="Enrollments per week, the last 6 weeks (week starting)" rows={d.weeks.map((w) => ({ label: w.label.slice(5).replace("-", "/"), value: w.value }))} />
+          <Bars title="Enrollments per week, the last 6 weeks (week starting)" rows={d.weeks.map((w) => ({ label: day(w.label).replace(/ \d{4}$/, ""), value: w.value }))} />
         </Panel>
         <Panel title="How they heard about us">
           <Bars title="Referral sources" rows={d.referral} />
         </Panel>
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_22rem]">
+      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <Panel title="Recent submissions">
           <ul className="divide-y divide-rule text-ui">
             {d.recent.map((r) => (

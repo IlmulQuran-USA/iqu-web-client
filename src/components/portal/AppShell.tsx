@@ -1,7 +1,9 @@
 import {
   Activity,
   BarChart3,
+  Bell,
   BookOpen,
+  CalendarDays,
   CalendarClock,
   ClipboardList,
   CreditCard,
@@ -19,6 +21,8 @@ import {
   LogOut,
   Menu,
   MessageSquare,
+  MoreHorizontal,
+  NotebookText,
   MessagesSquare,
   ScrollText,
   Settings,
@@ -36,19 +40,21 @@ import type { Area } from "@/lib/auth/access";
 import { cn } from "@/lib/cn";
 
 /**
- * The portal shell for every role (spec §7D.1; plan §8). Generalises the
- * parent preview's PortalShell (kept as it is for /preview/parent-dashboard):
+ * The portal shell for every role (spec §7D.1; plan §8):
  *   - sidebar 264 px on --surface from lg, with only the destinations that
  *     exist for this role (each batch adds its own), help and sign out;
  *   - topbar 64 px: the area, the page title, the "Preview · sample data"
  *     label on dev (owner answer 2), the account;
  *   - content up to 1200 px with 32 px padding;
- *   - phones: the topbar keeps the account and sign out; a bottom tab bar
- *     appears once a role has two or more destinations.
+ *   - phones: the topbar keeps the bell, the account and sign out. A role
+ *     whose items are marked as tabs (the family: parents mostly use phones)
+ *     gets a bottom tab bar with "More" for the rest; a role with up to five
+ *     destinations gets them all as tabs; the admin gets a menu.
+ *   - the family's children are their own group in the sidebar (extraNav).
  * Sign out is a form POST (a server action), never a link.
  */
 
-type NavItem = { label: string; href: string; icon: LucideIcon; group?: string };
+export type NavItem = { label: string; href: string; icon: LucideIcon; group?: string; /** On the phone tab bar. */ tab?: boolean };
 
 /** Built destinations per area. The admin's (Batch 2) are grouped by daily use (plan §4.5). */
 export const AREA_NAV: Record<Area, NavItem[]> = {
@@ -79,7 +85,16 @@ export const AREA_NAV: Record<Area, NavItem[]> = {
     { label: "Settings", href: "/a/settings", icon: Settings, group: "More" },
   ],
   t: [{ label: "Today", href: "/t/today", icon: CalendarClock }],
-  p: [{ label: "Overview", href: "/p/overview", icon: LayoutDashboard }],
+  // The family (Batch 3): the four everyday places are phone tabs; the rest sit under More.
+  p: [
+    { label: "Overview", href: "/p/overview", icon: LayoutDashboard, tab: true },
+    { label: "Attendance", href: "/p/attendance", icon: CalendarDays, tab: true },
+    { label: "Billing", href: "/p/billing", icon: Wallet, tab: true },
+    { label: "Messages", href: "/p/messages", icon: MessageSquare, tab: true },
+    { label: "Reports", href: "/p/reports", icon: NotebookText },
+    { label: "Notifications", href: "/p/notifications", icon: Bell },
+    { label: "Settings", href: "/p/settings", icon: Settings },
+  ],
   s: [{ label: "Overview", href: "/s/overview", icon: LayoutDashboard }],
 };
 
@@ -91,6 +106,8 @@ export function AppShell({
   current,
   account,
   preview,
+  extraNav = [],
+  bell,
   children,
 }: {
   area: Area;
@@ -100,12 +117,20 @@ export function AppShell({
   account: { name: string; email: string };
   /** Mock data: shows the "Preview · sample data" label. */
   preview: boolean;
+  /** More destinations for this person (the family's children). */
+  extraNav?: NavItem[];
+  /** The notifications bell: where it goes and how many are unread. */
+  bell?: { href: string; unread: number };
   children: ReactNode;
 }) {
-  const nav = AREA_NAV[area];
-  // Phones: up to five destinations as a bottom tab bar; more (the admin) as a menu in the top bar.
-  const tabs = nav.length > 1 && nav.length <= 5;
-  const menu = nav.length > 5;
+  const nav = [...AREA_NAV[area], ...extraNav];
+  // Phones: the items marked as tabs plus More; else up to five destinations as tabs; more (the admin) as a menu in the top bar.
+  const marked = nav.filter((i) => i.tab);
+  const tabItems = marked.length ? marked : nav.length > 1 && nav.length <= 5 ? nav : [];
+  const moreItems = marked.length ? nav.filter((i) => !i.tab) : [];
+  const tabs = tabItems.length > 0;
+  const menu = !tabs && nav.length > 5;
+  const help = area === "p" ? "/p/help" : "/faq";
   return (
     <div className="min-h-dvh bg-paper lg:grid lg:grid-cols-[16.5rem_1fr]">
       <a
@@ -115,7 +140,7 @@ export function AppShell({
         Skip to content
       </a>
 
-      <div className="hidden border-r border-rule bg-surface lg:block">
+      <div className="hidden border-r border-rule bg-surface lg:block print:hidden">
         {/* py-2 + a 56 px logo row: the row still ends at 64 px, level with the top bar, and nothing sits flush on the panel's edge. */}
         <aside className="sticky top-0 flex h-dvh flex-col py-2">
           <div className="flex h-14 items-center px-5">
@@ -129,7 +154,7 @@ export function AppShell({
             <p className="truncate px-3 text-ui-xs text-ink-muted">{account.email}</p>
             <ul className="mt-3 flex flex-col gap-1">
               <li>
-                <SideLink item={{ label: "Help", href: "/faq", icon: LifeBuoy }} />
+                <SideLink item={{ label: "Help", href: help, icon: LifeBuoy }} current={current === help} />
               </li>
               <li>
                 <form action={signOut}>
@@ -148,7 +173,7 @@ export function AppShell({
       </div>
 
       <div className={cn("flex min-w-0 flex-col", tabs && "pb-20 lg:pb-0")}>
-        <header className="sticky top-0 z-30 border-b border-rule bg-paper">
+        <header className="sticky top-0 z-30 border-b border-rule bg-paper print:hidden">
           <div className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
             <div className="flex min-w-0 flex-1 items-center gap-3">
               <span className="lg:hidden">
@@ -158,7 +183,26 @@ export function AppShell({
                 {AREA_NAME[area]} · <span className="font-medium text-ink">{title}</span>
               </p>
             </div>
-            {preview ? <PreviewTag /> : null}
+            {preview ? (
+              <span className="hidden sm:contents">
+                <PreviewTag />
+              </span>
+            ) : null}
+            {bell ? (
+              <Link
+                href={bell.href}
+                aria-current={current === bell.href ? "page" : undefined}
+                className="relative inline-flex size-11 shrink-0 items-center justify-center rounded-button text-ink transition-colors duration-(--duration-micro) ease-riwaq hov:bg-surface-2"
+              >
+                <Bell aria-hidden="true" strokeWidth={1.5} className="size-5" />
+                {bell.unread ? (
+                  <span aria-hidden="true" className="absolute top-1.5 right-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-pill bg-primary px-1 text-ui-xs font-medium text-on-primary tabular-nums">
+                    {bell.unread > 9 ? "9+" : bell.unread}
+                  </span>
+                ) : null}
+                <span className="sr-only">{bell.unread ? `Notifications, ${bell.unread} unread` : "Notifications"}</span>
+              </Link>
+            ) : null}
             {menu ? <MobileMenu nav={nav} current={current} label={AREA_NAME[area]} /> : null}
             <span
               aria-hidden="true"
@@ -177,6 +221,12 @@ export function AppShell({
               </button>
             </form>
           </div>
+          {/* Phones: the label on its own strip, so the logo, bell, menu and sign-out fit in the bar at 375 px. */}
+          {preview ? (
+            <div className="flex justify-center border-t border-rule py-1 sm:hidden">
+              <PreviewTag />
+            </div>
+          ) : null}
         </header>
 
         <main id="portal-main" className="mx-auto w-full max-w-300 flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
@@ -187,12 +237,12 @@ export function AppShell({
       {tabs ? (
         <nav
           aria-label={AREA_NAME[area]}
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-rule bg-paper pb-[env(safe-area-inset-bottom)] lg:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-rule bg-paper pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden"
         >
-          <ul className="grid" style={{ gridTemplateColumns: `repeat(${Math.min(nav.length, 5)}, minmax(0, 1fr))` }}>
-            {nav.slice(0, 5).map((item) => {
+          <ul className="grid" style={{ gridTemplateColumns: `repeat(${Math.min(tabItems.length + (moreItems.length ? 1 : 0), 5)}, minmax(0, 1fr))` }}>
+            {tabItems.slice(0, 5).map((item) => {
               const Icon = item.icon;
-              const active = item.href === current;
+              const active = isCurrent(item.href, current);
               return (
                 <li key={item.href}>
                   <Link
@@ -206,6 +256,11 @@ export function AppShell({
                 </li>
               );
             })}
+            {moreItems.length ? (
+              <li>
+                <MoreMenu items={[...moreItems, { label: "Help", href: help, icon: LifeBuoy }]} current={current} />
+              </li>
+            ) : null}
           </ul>
         </nav>
       ) : null}
@@ -265,6 +320,27 @@ function NavList({ nav, current }: { nav: NavItem[]; current: string }) {
 /** The current destination: an exact match, or the section a detail page belongs to (/a/registrations/IQU-9001). */
 function isCurrent(href: string, current: string): boolean {
   return current === href || (current.startsWith(`${href}/`) && !["/a/billing"].includes(href));
+}
+
+/** The phone tab bar's last tab: the other destinations, opening upwards (no client code). */
+function MoreMenu({ items, current }: { items: NavItem[]; current: string }) {
+  const active = items.some((i) => isCurrent(i.href, current));
+  return (
+    <details className="group relative">
+      <summary
+        className={cn(
+          "flex min-h-14 cursor-pointer list-none flex-col items-center justify-center gap-1 text-ui-xs font-medium [&::-webkit-details-marker]:hidden",
+          active ? "text-ink" : "text-ink-muted",
+        )}
+      >
+        <MoreHorizontal aria-hidden="true" strokeWidth={1.5} className={cn("size-5", active && "text-accent-strong")} />
+        More
+      </summary>
+      <div className="absolute right-2 bottom-full z-40 mb-2 max-h-[70dvh] w-64 overflow-y-auto rounded-card border border-rule bg-paper p-2 shadow-card">
+        <NavList nav={items} current={current} />
+      </div>
+    </details>
+  );
 }
 
 /** Below lg, when a role has more than five destinations: a menu in the top bar (no client code). */

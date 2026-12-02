@@ -99,15 +99,31 @@ export default async function CheckPage({ searchParams }: SearchParams) {
               <p className="text-body text-ink-body">Send students with different emails separately.</p>
             ) : (
               <div className="space-y-4">
-                <ActionForm hidden={{ k: "billing.create", ref: regs.map((r) => r.reference), send: "email" }} submit="Create billing and send email" variant="primary" done="Billing created. Preview: no email was sent.">
+                {/* One form: the first charge applies whichever way the family is told (two forms could create billing twice). */}
+                <ActionForm
+                  hidden={{ k: "billing.create", ref: regs.map((r) => r.reference) }}
+                  submit="Create billing"
+                  variant="primary"
+                  done={`Billing created.${ctx.preview ? " Preview: no email was sent." : ""} The family page has the WhatsApp message to copy.`}
+                >
                   <Field label="First charge" hint="Always the 1st of a month (billing day: 1st)." className="max-w-drawer">
                     <select name="firstCharge" defaultValue={first} className={inputClass}>
                       <option value={first}>Next billing day: {day(first)}</option>
                       <option value={second}>The one after: {day(second)}</option>
                     </select>
                   </Field>
+                  <fieldset className="space-y-1">
+                    <legend className="text-ui font-medium text-ink">Tell the family</legend>
+                    <label className="flex min-h-11 items-center gap-2 text-ui text-ink">
+                      <input type="radio" name="send" value="email" defaultChecked className="size-5 accent-(--primary)" />
+                      Email the secure payment link
+                    </label>
+                    <label className="flex min-h-11 items-center gap-2 text-ui text-ink">
+                      <input type="radio" name="send" value="copy" className="size-5 accent-(--primary)" />
+                      I’ll send the WhatsApp message myself
+                    </label>
+                  </fieldset>
                 </ActionForm>
-                <ActionForm hidden={{ k: "billing.create", ref: regs.map((r) => r.reference), send: "copy", firstCharge: first }} submit="Create billing and copy the message instead" variant="secondary" done="Billing created. Open the family page to copy the WhatsApp message." />
               </div>
             )}
           </Panel>

@@ -9,7 +9,7 @@ import { LaptopFrame, PhoneFrame } from "./DeviceFrames";
  * Home §6 · How progress is measured (spec §7.1 section 6; owner, 20–21 Nov
  * 2026). The real checkpoints written into each course (COURSE-CONTENT.md)
  * as a price-list-style ledger whose rows open the course's curriculum; the
- * parent dashboard (screenshots of /preview/parent-dashboard, sample data)
+ * parent dashboard (screenshots of the parent portal, sample data)
  * in a laptop frame with the phone overlapping it, captioned in words, with
  * "See a sample report"; and the published Summer Ilm Camp 2026 results.
  *

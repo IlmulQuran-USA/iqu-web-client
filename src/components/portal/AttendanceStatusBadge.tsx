@@ -81,3 +81,14 @@ export function AttendanceStatusBadge({
 
 export const attendanceLabel = (status: AttendanceStatus) =>
   STATUS[status].label;
+
+/** The status as its icon in its soft tint, for a calendar cell; the label is for screen readers (and the legend beside it). */
+export function AttendanceStatusDot({ status, className }: { status: AttendanceStatus; className?: string }) {
+  const { label, icon: Icon, tone } = STATUS[status];
+  return (
+    <span className={cn("inline-flex size-6 items-center justify-center rounded-pill", tone, className)}>
+      <Icon aria-hidden="true" strokeWidth={1.75} className="size-3.5" />
+      <span className="sr-only">{label}</span>
+    </span>
+  );
+}

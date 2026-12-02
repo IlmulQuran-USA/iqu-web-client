@@ -18,7 +18,7 @@ import { StatusChip } from "./StatusChip";
 const usd = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 const LEVEL = { ok: { label: "OK", tone: "success" }, warning: { label: "Warning", tone: "warning" }, error: { label: "Rejected", tone: "danger" } } as const;
 
-export function ImportFlow({ sample }: { sample: string }) {
+export function ImportFlow({ sample, preview: isPreview = false }: { sample: string; preview?: boolean }) {
   const [state, action, pending] = useActionState<ImportState, FormData>(importAction, { status: "idle" });
   const file = useRef<File | null>(null);
   const [onlyProblems, setOnlyProblems] = useState(false);
@@ -84,7 +84,7 @@ export function ImportFlow({ sample }: { sample: string }) {
             <p>
               Imported {state.added} {state.added === 1 ? "student" : "students"} as existing students (no free month){state.warned ? `, ${state.warned} with warnings` : ""}
               {state.noCourse ? `; ${state.noCourse} without a course (choose one before billing)` : ""}
-              {state.skipped ? `; ${state.skipped} rejected rows skipped` : ""}. They are in Enrollments and Student billing. Preview: kept for this session only.
+              {state.skipped ? `; ${state.skipped} rejected rows skipped` : ""}. They are in Enrollments and Student billing.{isPreview ? " Preview: kept for this session only." : ""}
             </p>
           </div>
         ) : null}

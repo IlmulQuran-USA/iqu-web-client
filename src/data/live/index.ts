@@ -33,5 +33,15 @@ export function createLiveSource(): DataSource {
     enrollment: missing("enrollment") as DataSource["enrollment"],
     // Admin (Batch 2): every op becomes a Neon write (and a Stripe call for money), with the same validateOp rules and an audit_log row.
     admin: missing("admin") as DataSource["admin"],
+    // Family (Batch 3): the same one-family slice over Neon (families, family_members, payments, arrears, message_threads,
+    // notifications, weekly_confirmations), with the family id taken from the Clerk session, never from the URL.
+    family: missing("family") as DataSource["family"],
+    progress: {
+      forStudent: () => {
+        // SOURCE PENDING (owner question, 27 Nov 2026): teachers keep Telegram and Sheets and fill no class record in the portal
+        // (answer 6). Progress may come from the /classformat posts, the per-teacher Sheets, or admin entry: not decided.
+        throw new Error("Progress source pending: the owner has not decided where Sabaq/Sabqi/Manzil, remarks and homework come from (src/data/contracts/progress.ts).");
+      },
+    },
   };
 }

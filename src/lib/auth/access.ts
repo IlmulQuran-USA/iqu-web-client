@@ -22,8 +22,11 @@ export const AREA_HOME: Record<Area, string> = { a: "/a/live", p: "/p/overview",
 /** The sign-in pages. */
 export const AUTH_PATHS = ["/login", "/forgot-password"] as const;
 
-/** Guarded with the portal: the old parent-dashboard preview (owner, 27 Nov 2026). */
+/** The old parent-dashboard preview, retired (owner answer 10): where the portal is open it redirects to /p/overview; elsewhere it is a 404. */
 const GUARDED_PREVIEW = /^\/preview\/parent-dashboard(\/|$)/;
+
+/** The Friday "were this week's classes right?" page opens from a signed link without signing in (plan §4.3); the page checks the link. */
+const SIGNED_OUT_OK = /^\/p\/confirm\/[^/]+$/;
 
 export function areaOf(pathname: string): Area | null {
   const m = /^\/([apst])(\/|$)/.exec(pathname);
@@ -72,7 +75,8 @@ export function decideAccess({
 }): Decision {
   if (!isPortalPath(pathname)) return { action: "next" };
   if (!enabled) return { action: "notFound" };
-  if (GUARDED_PREVIEW.test(pathname)) return { action: "next" };
+  if (GUARDED_PREVIEW.test(pathname)) return { action: "redirect", to: AREA_HOME.p };
+  if (SIGNED_OUT_OK.test(pathname)) return { action: "next" };
   if (isAuthPath(pathname)) return session ? { action: "redirect", to: homeFor(session.roles) } : { action: "next" };
 
   const area = areaOf(pathname) as Area;

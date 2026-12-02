@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { getData } from "@/data";
 import { couponCode, rand6 } from "@/lib/admin/coupons";
-import { opFromForm } from "@/lib/admin/forms";
+import { opFromForm, withoutPreviewNote } from "@/lib/admin/forms";
 import { checkImport, importOp, type ImportPreview } from "@/lib/admin/import";
 import type { OpBody } from "@/lib/admin/ops";
 import { requireArea } from "@/lib/auth/viewer";
@@ -36,8 +36,9 @@ export async function adminAction(_prev: AdminActionState, form: FormData): Prom
     const snap = await getData().admin.snapshot();
     op.code = couponCode(op.courseKey, snap.anchor, op.type, op.value, rand6(randomBytes(6)));
   }
-  const state = await run(op, String(form.get("done") ?? "Saved."));
-  return op.k === "coupon.create" && state.status === "ok" ? { ...state, message: `Coupon created: ${op.code}. Nothing was sent to anyone.` } : state;
+  const done = String(form.get("done") ?? "Saved.");
+  const state = await run(op, getData().mode === "mock" ? done : withoutPreviewNote(done));
+  return op.k === "coupon.create" && state.status === "ok" ? { ...state, message: `Coupon created: ${op.code}.${getData().mode === "mock" ? " Nothing was sent to anyone." : ""}` } : state;
 }
 
 /* ── CSV import (P12): check → preview → import ─────────────────────── */

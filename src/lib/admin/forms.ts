@@ -159,3 +159,8 @@ export function opFromForm(f: Form): OpBody | null {
       return null;
   }
 }
+
+/** The success messages carry a note for the preview ("Preview: nothing was sent."): a live adapter drops it. */
+export function withoutPreviewNote(message: string): string {
+  return message.replace(/\s*(Preview: [^.]*\.|\(preview[^)]*\)|In the preview [^.]*\.)/gi, "").trim() || "Saved.";
+}

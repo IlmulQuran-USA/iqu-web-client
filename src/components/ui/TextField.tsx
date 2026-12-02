@@ -8,6 +8,7 @@ import {
   useState,
   type ComponentPropsWithoutRef,
   type FocusEvent,
+  type InputEvent,
   type ReactNode,
 } from "react";
 import { cn } from "@/lib/cn";
@@ -58,6 +59,7 @@ export function TextField({
   id,
   className,
   onBlur,
+  onInput,
   disabled,
   required,
   ...inputProps
@@ -93,14 +95,24 @@ export function TextField({
   const message = blurError ?? visibleServerError;
   const invalid = Boolean(message);
 
+  // Leaving the field may add an error; only changing the value takes one
+  // away. An error that vanished on blur would move the buttons below it while
+  // they are being pressed: the press, which blurred the field, would then
+  // land on nothing and the form would not be sent.
   function handleBlur(event: FocusEvent<HTMLInputElement>) {
-    const { value, defaultValue } = event.currentTarget;
+    const { value } = event.currentTarget;
     const result = value.trim() ? validate?.(value) : undefined;
-    setBlurError(result);
-    if (visibleServerError && !result && value !== defaultValue) {
+    if (result) setBlurError(result);
+    onBlur?.(event);
+  }
+
+  function handleInput(event: InputEvent<HTMLInputElement>) {
+    const { value, defaultValue } = event.currentTarget;
+    if (blurError) setBlurError(undefined);
+    if (visibleServerError && value !== defaultValue) {
       setServerError({ message: error, dismissed: true });
     }
-    onBlur?.(event);
+    onInput?.(event);
   }
 
   const describedBy = [hint ? hintId : null, invalid ? errorId : null].filter(Boolean).join(" ");
@@ -128,6 +140,7 @@ export function TextField({
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy || undefined}
         onBlur={handleBlur}
+        onInput={handleInput}
         className={cn(
           "mt-2 min-h-12 w-full rounded-input text-body",
           "bg-paper text-ink placeholder:text-ink-muted",

@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useCallback, useId, useRef, type ReactNode } from "react";
+import { useCallback, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { ActionForm, type Hidden } from "./ActionForm";
 
@@ -41,6 +41,17 @@ export function ActionDialog({
   const titleId = useId();
   const reasonId = useId();
   const close = useCallback(() => ref.current?.close(), []);
+  // The answer stays beside the trigger after the dialog closes (it would be lost inside the closed dialog).
+  const [done, setDone] = useState<string | null>(null);
+  // A new form each time the dialog opens: no old values or old answer.
+  const [opened, setOpened] = useState(0);
+  const finish = useCallback(
+    (message: string) => {
+      setDone(message);
+      close();
+    },
+    [close],
+  );
 
   if (disabledReason) {
     return (
@@ -57,13 +68,26 @@ export function ActionDialog({
 
   return (
     <>
-      <Button variant={triggerVariant} onClick={() => ref.current?.showModal()}>
-        {trigger}
-      </Button>
+      <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+        <Button
+          variant={triggerVariant}
+          aria-haspopup="dialog"
+          onClick={() => {
+            setDone(null);
+            setOpened((n) => n + 1);
+            ref.current?.showModal();
+          }}
+        >
+          {trigger}
+        </Button>
+        <span role="status" className="text-ui text-success empty:hidden">
+          {done}
+        </span>
+      </span>
       <dialog
         ref={ref}
         aria-labelledby={titleId}
-        className="m-auto w-[min(36rem,calc(100vw-2rem))] rounded-card bg-paper p-0 text-ink shadow-card backdrop:bg-ink/40"
+        className="m-auto w-[min(36rem,calc(100vw-2rem))] rounded-card bg-paper p-0 text-ink shadow-overlay backdrop:bg-ink/40"
       >
         <div className="flex items-start justify-between gap-4 border-b border-rule px-5 py-4">
           <h2 id={titleId} className="font-display text-heading-md text-ink">
@@ -76,7 +100,7 @@ export function ActionDialog({
         </div>
         <div className="space-y-4 px-5 py-4">
           {description ? <div className="text-body text-ink-body">{description}</div> : null}
-          <ActionForm hidden={hidden} submit={submit} variant={danger ? "danger" : "primary"} onDone={close}>
+          <ActionForm key={opened} hidden={hidden} submit={submit} variant={danger ? "danger" : "primary"} onDone={finish} onCancel={close}>
             {children}
           </ActionForm>
         </div>

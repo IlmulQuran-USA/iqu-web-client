@@ -464,7 +464,8 @@ function buildBilling(
     if (!funded && chargesNext.includes(status)) nextChargeOn = nextFirst(anchor);
     if (!funded && (status === "free_month" || status === "waiting_first_charge")) nextChargeOn = firstChargeAfterFreeMonth(addDays(anchor, -int(r, 3, 25)));
 
-    out.push({ id: `b-${family.id}`, familyId: family.id, status: archivedOnly && !members.length ? "canceled" : status, lines, monthlyCents, nextChargeOn, method, payments, owedMonths });
+    const freeMonth = ["not_sent", "link_sent"].includes(status) ? null : { from: signup, to: addDays(signup, 30) };
+    out.push({ id: `b-${family.id}`, familyId: family.id, status: archivedOnly && !members.length ? "canceled" : status, lines, monthlyCents, nextChargeOn, method, payments, owedMonths, freeMonth });
   }
   // One refund (a class not held), on the first other active family with a few paid months.
   const refunded = out.find((b) => b.status === "active" && !["f-siddiqui", "f-karim"].includes(b.familyId) && b.payments.length >= 3);

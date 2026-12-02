@@ -4,7 +4,9 @@ import type { Instructor } from "./types";
 
 /*
  * Sample data for the parent dashboard and the sample monthly report
- * (/preview/parent-dashboard, /preview/sample-report; owner, 21 Nov 2026).
+ * (/preview/sample-report, and the home page's dashboard screenshots, taken
+ * from /preview/parent-dashboard before /p/overview replaced it on 2 Dec
+ * 2026; owner, 21 Nov 2026).
  *
  * Status "sample": shown for admin review, to be replaced by the portal's
  * real data. `npm run content:check` lists it under "Sample content to

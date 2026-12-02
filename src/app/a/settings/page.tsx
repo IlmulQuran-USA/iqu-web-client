@@ -165,7 +165,7 @@ export default async function SettingsPage() {
             <li className="flex flex-wrap items-center justify-between gap-2">
               <span>Zeffy (donations)</span>
               <span className="flex items-center gap-2">
-                <StatusChip status="success" tone="success" label="Read only" />
+                <StatusChip status="readonly" tone="neutral" label="Read only" />
                 <span className="text-ink-muted">settings stay in WordPress</span>
               </span>
             </li>

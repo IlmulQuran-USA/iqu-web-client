@@ -38,7 +38,7 @@ export default async function MessagesPage({ searchParams }: SearchParams) {
                 const last = t.messages.at(-1);
                 return (
                   <li key={t.id}>
-                    <Link href={`/a/messages?thread=${t.id}`} aria-current={open?.id === t.id ? "true" : undefined} scroll={false} className={cn("block min-h-11 px-4 py-3 hov:bg-surface-2", open?.id === t.id && "bg-tint")}>
+                    <Link href={`/a/messages?thread=${t.id}#thread-title`} aria-current={open?.id === t.id ? "true" : undefined} className={cn("block min-h-11 px-4 py-3 hov:bg-surface-2", open?.id === t.id && "bg-tint")}>
                       <span className="flex items-center justify-between gap-2">
                         <span className="font-medium text-ink">{family(t.familyId)?.guardianName ?? "Family"}</span>
                         {unread(t) ? <StatusChip status="new" label="New" /> : null}
@@ -53,10 +53,10 @@ export default async function MessagesPage({ searchParams }: SearchParams) {
           </nav>
           {open ? (
             <section aria-labelledby="thread-title" className="rounded-card border border-rule p-5">
-              <h2 id="thread-title" className="font-display text-heading-md text-ink">
+              <h2 id="thread-title" className="scroll-mt-24 font-display text-heading-md break-words text-ink">
                 {open.subject}
               </h2>
-              <p className="text-ui text-ink-muted">
+              <p className="text-ui [overflow-wrap:anywhere] text-ink-muted">
                 {family(open.familyId)?.guardianName} · {family(open.familyId)?.email} ·{" "}
                 <Link href={`/a/billing/families/${open.familyId}`} className="inline-flex min-h-11 items-center text-link underline underline-offset-2">
                   Family billing
@@ -72,7 +72,7 @@ export default async function MessagesPage({ searchParams }: SearchParams) {
                   </li>
                 ))}
               </ol>
-              <ActionForm hidden={{ k: "message.reply", threadId: open.id }} submit="Send reply" variant="primary" done={ctx.preview ? "Reply saved. Preview: nothing was sent." : "Reply sent."} className="mt-6">
+              <ActionForm hidden={{ k: "message.reply", threadId: open.id }} submit="Send reply" variant="primary" resetOnDone done={ctx.preview ? "Reply saved. Preview: nothing was sent." : "Reply sent."} className="mt-6">
                 <Field label="Reply">
                   <textarea name="text" rows={4} required className={inputClass} />
                 </Field>

@@ -44,7 +44,7 @@ export default async function PayoutPage({ params }: { params: Promise<{ id: str
         title={`Payout of ${money(p.amountCents)}`}
         lead={`Arrives ${day(p.arrival)} in ${p.bank}.`}
         actions={
-          <a href={`data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`} download={`iqu-payout-${p.arrival}.csv`} className="inline-flex min-h-11 items-center rounded-button border border-rule px-4 text-ui text-ink hov:bg-surface-2">
+          <a href={`data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`} download={`iqu-payout-${p.arrival}.csv`} className="inline-flex min-h-11 items-center rounded-button border border-ink-body px-4 text-ui text-ink hov:bg-surface-2">
             Export CSV
           </a>
         }
@@ -62,7 +62,8 @@ export default async function PayoutPage({ params }: { params: Promise<{ id: str
       />
       <Panel title="Checks" className="mt-6">
         <ul className="space-y-2 text-ui text-ink-body">
-          <li className="flex flex-wrap items-center gap-2">Gross − refunds − fees = net ({money(gross)} − {money(refunds)} − {money(fees)} = {money(net)}) {ok(gross - refunds - fees === net)}</li>
+          {/* The one real check: the transactions add up to what Stripe paid out. (Net is worked out from the lines, so it is shown, not "checked".) */}
+          <li>Net of the transactions: {money(gross)} − {money(refunds)} refunds − {money(fees)} Stripe fees = {money(net)}</li>
           <li className="flex flex-wrap items-center gap-2">Net = payout amount ({money(net)} and {money(p.amountCents)}) {ok(net === p.amountCents)}</li>
         </ul>
         {p.lines.length === 0 ? <p className="mt-3 rounded-card bg-warning-tint px-4 py-3 text-ui text-ink">No transactions match this payout: it may be a manual payout made in Stripe.</p> : null}

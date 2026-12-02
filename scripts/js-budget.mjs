@@ -58,11 +58,25 @@ const PRIVATE = [
  */
 const PORTAL_KB = Number(process.env.JS_BUDGET_PORTAL_KB ?? 220);
 const ADMIN_KB = Number(process.env.JS_BUDGET_ADMIN_KB ?? 260);
+// "2026-11" when run in December: the mock's last whole month, which always has a report and a paid receipt.
+const LAST_MONTH = (() => {
+  const d = new Date();
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() - 1);
+  return d.toISOString().slice(0, 7);
+})();
 const PORTAL_PAGES = [
   { path: "/login", account: null, budget: PORTAL_KB },
   { path: "/forgot-password", account: null, budget: PORTAL_KB },
   { path: "/s/overview", account: { sub: "acc-student", email: "student@ilmulquranus.org", name: "Farhana Karim", roles: ["student"] }, budget: PORTAL_KB },
-  { path: "/p/overview", account: { sub: "acc-parent", email: "parent@ilmulquranus.org", name: "Amina Siddiqui", roles: ["parent"] }, budget: PORTAL_KB },
+  // The family portal (Batch 3): every parent route, signed in as parent@. Detail pages use last month's report and receipt.
+  ...[
+    "/p/overview", "/p/children/s-yusuf", "/p/children/s-maryam", "/p/attendance", "/p/billing", "/p/billing?state=past_due",
+    "/p/billing/pay?state=unpaid", "/p/billing/payment-method", `/p/billing/receipts/pay-f-siddiqui-${LAST_MONTH}`, "/p/messages",
+    "/p/messages/new", "/p/messages/th-1", "/p/reports", `/p/reports/rp-s-yusuf-${LAST_MONTH}`, "/p/notifications", "/p/settings", "/p/help",
+  ].map((path) => ({ path, account: { sub: "acc-parent", email: "parent@ilmulquranus.org", name: "Amina Siddiqui", roles: ["parent"] }, budget: PORTAL_KB })),
+  // The Friday confirmation, signed out (the email's link without a token shows "Please sign in").
+  { path: "/p/confirm/2026-W48", account: null, budget: PORTAL_KB },
   { path: "/t/today", account: { sub: "acc-teacher", email: "teacher@ilmulquranus.org", name: "Hafez Imran Chowdhury", roles: ["teacher"] }, budget: PORTAL_KB },
   // Every admin route (portal Batch 2); detail pages through known preview records.
   ...[

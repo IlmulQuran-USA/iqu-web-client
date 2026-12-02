@@ -3,6 +3,7 @@ import type { Role } from "../../lib/auth/session.ts";
 import type { BillingAccount, Fund, HelpLevel } from "./billing.ts";
 import type { Family, Student, Teacher } from "./people.ts";
 import type { RegistrationProgram, RegistrationStatus } from "./registrations.ts";
+import type { FamilyProfile, WeekConfirmation } from "./family.ts";
 import type { ClassSession } from "./schedule.ts";
 
 /*
@@ -240,4 +241,8 @@ export type AdminSnapshot = {
   audit: AuditEntry[];
   settings: AdminSettings;
   sessions: ClassSession[];
+  /** Batch 3: each family's own profile (name, phone, zone, notices), the notices they have read, and the weekly confirmations. */
+  profiles: FamilyProfile[];
+  noticesRead: Record<string, string[]>;
+  confirmations: WeekConfirmation[];
 };

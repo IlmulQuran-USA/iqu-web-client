@@ -68,6 +68,13 @@ export type BillingAccount = {
   payments: Payment[];
   /** Earlier months still owed (arrears). */
   owedMonths: { month: string; amountCents: number }[];
+  /**
+   * The family's free first month (PRODUCT decision 4; K1): from the first
+   * class, 30 days, nothing charged; the first charge is the first 1st on or
+   * after its end. null for an existing student added by the team (no free
+   * month) or before the card is added.
+   */
+  freeMonth?: { from: string; to: string } | null;
 };
 
 export interface BillingRepo {

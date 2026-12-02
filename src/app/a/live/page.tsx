@@ -44,7 +44,7 @@ function SessionLine({ s, student, now }: { s: ClassSession; student: Student | 
       {s.state === "ended" && s.status ? (
         <AttendanceStatusBadge status={s.status} />
       ) : s.state === "in_progress" ? (
-        <span className="inline-flex min-h-7 items-center gap-1.5 rounded-chip bg-success-tint px-2.5 text-ui font-medium text-success">
+        <span className="inline-flex min-h-7 items-center gap-1.5 rounded-chip bg-info-tint px-2.5 text-ui font-medium text-info">
           Running · {Math.max(1, Math.round((now.getTime() - start.getTime()) / 60_000))} min
         </span>
       ) : (

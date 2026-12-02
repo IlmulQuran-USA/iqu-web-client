@@ -226,10 +226,17 @@ test("dollars become integer cents; reasons combine a code and words", () => {
   });
 });
 
-test("the session cookie format round-trips (deflate)", async () => {
-  const { encodeOps, decodeOps } = await import("./op-store.ts").catch(() => ({ encodeOps: null, decodeOps: null }) as never);
-  if (!encodeOps) return; // next/headers is not loadable outside Next; the codec is covered below.
+test("the session cookie format round-trips, and an edited or unsigned cookie is ignored", async () => {
+  const { encodeOps, decodeOps, deliveredOnly } = await import("./op-codec.ts");
   const ops = [op({ k: "donations.sync" })];
-  assert.deepEqual(decodeOps(encodeOps(ops)), ops);
+  const chunks = encodeOps(ops, "test-secret");
+  assert.deepEqual(decodeOps(chunks, "test-secret"), ops);
+  assert.deepEqual(decodeOps(chunks, "another-secret"), [], "signed by another key");
+  const tampered = chunks.join("").replace(/^./, (c) => (c === "A" ? "B" : "A"));
+  assert.deepEqual(decodeOps([tampered], "test-secret"), [], "edited");
+  assert.deepEqual(decodeOps([chunks.join("").split("~")[0]], "test-secret"), [], "unsigned");
   assert.ok(inflateRawSync);
+  // Sign-out keeps only what was sent to another person.
+  const kept = deliveredOnly([op({ k: "donations.sync" }), op({ k: "message.reply", threadId: "th-1", text: "Salam" }), { ...op({ k: "donations.sync" }), k: "parent.message" } as never]);
+  assert.deepEqual(kept.map((o) => o.k), ["message.reply", "parent.message"]);
 });
