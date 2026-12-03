@@ -27,7 +27,7 @@ export function FaqGroupList({ items, className }: { items: readonly FaqEntry[];
             <ChevronDown
               aria-hidden="true"
               strokeWidth={1.5}
-              className="size-5 shrink-0 text-ink-muted transition-transform duration-(--duration-spring) ease-spring group-open:rotate-180 motion-reduce:transition-none"
+              className="size-5 shrink-0 text-ink-muted transition-transform duration-(--duration-chrome-open) ease-chrome group-open:rotate-180 motion-reduce:transition-none"
             />
           </summary>
           <div className="flex max-w-measure flex-col gap-3 pb-6 text-body text-pretty text-ink-body">

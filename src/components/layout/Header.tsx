@@ -372,8 +372,8 @@ function LinkList({
 }
 
 /*
- * Menus open on a spring: a fade, an 8 px drop and a slight grow from the top
- * (owner, 22 Nov 2026); they close with a quick fade and lift. CSS, not Motion
+ * Menus open with a fade and an 8 px drop, easing out with no overshoot or
+ * scale (owner, 3 Dec 2026); they close with a quicker fade and lift. CSS, not Motion
  * (globals.css .menu-panel; owner, 23 Nov 2026): the panel stays in the DOM and
  * data-open shows it, so no animation library loads for the header. Closed
  * panels are display: none, so their links are never focusable. Under reduced

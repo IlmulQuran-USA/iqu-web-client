@@ -3,16 +3,16 @@
 import Link from "next/link";
 import { useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
-import { prefersReducedMotion, readyKit, springOf } from "./kit";
+import { prefersReducedMotion, readyKit } from "./kit";
 import { Snapshot } from "./Snapshot";
-import { SPRING_SNAPPY } from "./tokens";
+import { CHROME } from "./tokens";
 
 /** The indicator's box relative to the list, as it looked (mid-slide included). */
 type Box = { x: number; y: number; width: number; height: number };
 
 /**
  * A segmented filter whose selected tint slides to the chosen option
- * (on a spring; under reduced motion it simply moves). The options are
+ * (easing out, no overshoot: owner, 3 Dec 2026; under reduced motion it simply moves). The options are
  * plain links: state lives in the URL and every option works without
  * JavaScript. Used by the /courses type filter.
  *
@@ -68,7 +68,7 @@ export function SlidingFilter({
     const to = boxOf(el);
     const dx = previous.x - to.x;
     const dy = previous.y - to.y;
-    const options = springOf(kit, SPRING_SNAPPY);
+    const options = { ...CHROME };
     const slide = kit.animate(
       el,
       {

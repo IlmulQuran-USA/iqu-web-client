@@ -14,8 +14,14 @@ export const EASE = [0.2, 0, 0, 1] as const;
 /** Scroll reveals and the hero: a smooth spring with a light settle. */
 export const SPRING = { type: "spring", visualDuration: 0.7, bounce: 0.18 } as const satisfies SpringToken;
 
-/** Menus, the drawer, the FAQ and filter glides: quicker, a little firmer. */
+/** The /courses and /instructors card glides (content, AnimatedList): quicker, a little firmer. Chrome uses CHROME. */
 export const SPRING_SNAPPY = { type: "spring", visualDuration: 0.38, bounce: 0.14 } as const satisfies SpringToken;
+
+/**
+ * UI chrome eases out with no overshoot (owner, 3 Dec 2026; globals.css --ease-chrome): the filter tint that
+ * slides between options. Seconds, for Motion's animate.
+ */
+export const CHROME = { duration: 0.28, ease: [0.22, 1, 0.36, 1] as [number, number, number, number] };
 
 /** Fades run on a tween, so opacity never overshoots. */
 export const FADE = { duration: 0.5, ease: EASE } as const;

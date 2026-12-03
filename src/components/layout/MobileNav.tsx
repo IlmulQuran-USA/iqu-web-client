@@ -28,12 +28,12 @@ import { Logo } from "./Logo";
  * - Built on a native modal <dialog>, which gives a focus trap, an inert
  *   background, a top layer and Escape to close. Focus goes back to the
  *   hamburger when the drawer closes. A click on the backdrop also closes it.
- * - Motion (owner, 22 Nov 2026), in CSS (globals.css .drawer; owner, 23 Nov
- *   2026): the panel slides in on a spring over a fading scrim, its rows
- *   following 40 ms apart, and slides out as the dialog closes (display and
- *   overlay transition allow-discrete keep it painted meanwhile). The
- *   sections open and close on a spring. Under reduced motion the panel,
- *   scrim and rows only fade.
+ * - Motion in CSS (globals.css .drawer; owner, 3 Dec 2026: no spring, no
+ *   bounce): the opaque panel slides in easing out (280 ms) over a fading
+ *   scrim, its rows fading in 30 ms apart, and slides out faster (200 ms) as
+ *   the dialog closes (display and overlay transition allow-discrete keep it
+ *   painted meanwhile). The sections ease open and closed. Under reduced
+ *   motion the panel, scrim and rows only fade.
  * - Log in appears once /login exists (src/content/planned-pages.ts). On a
  *   giving page (`giving`) there is no Start free trial: enrollment and
  *   giving stay apart (PRODUCT.md; owner, 26 Nov 2026).
@@ -50,8 +50,9 @@ export function MobileNav({ pathname, className, giving = false }: { pathname: s
 
   const openDrawer = () => {
     dialogRef.current?.showModal();
-    // Start on Close, not the home link, so a stray Enter can't navigate away.
-    closeRef.current?.focus();
+    // Start on Close, not the home link, so a stray Enter can't navigate away. preventScroll: the panel is
+    // still off screen at this moment, and scrolling it into view made it jump in with no slide.
+    closeRef.current?.focus({ preventScroll: true });
     setOpen(true);
     setOpened(true);
   };
@@ -226,7 +227,7 @@ function Section({ label, current, children }: { label: string; current: boolean
           className={cn("size-5 transition-transform duration-(--duration-default) ease-riwaq motion-reduce:transition-none", expanded && "rotate-180")}
         />
       </button>
-      {/* Opens and closes on a spring: height and fade in CSS (globals.css .drawer-region). Closed,
+      {/* Eases open and closed, no overshoot: height and fade in CSS (globals.css .drawer-region). Closed,
           it is hidden from focus and screen readers. The 4 px inset keeps the links' focus rings
           inside the clip. */}
       <div id={regionId} data-open={expanded ? "" : undefined} className="drawer-region -mx-1 px-1">
