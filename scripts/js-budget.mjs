@@ -107,9 +107,9 @@ const PORTAL_PAGES = [
   ...[
     "/a/live", "/a/overview", "/a/flags", "/a/messages", "/a/registrations", "/a/registrations/IQU-9001", "/a/review", "/a/students",
     "/a/scholarships", "/a/waitlist", "/a/applications", "/a/instructors", "/a/courses", "/a/billing", "/a/billing/send?ref=IQU-9001",
-    "/a/billing/check?ref=IQU-9001", "/a/billing/families/f-siddiqui", "/a/billing/payments", "/a/billing/payouts", "/a/billing/payouts/po_sample_001",
+    "/a/billing/check?ref=IQU-9001", "/a/billing/email?family=f-siddiqui", "/a/billing/families/f-siddiqui", "/a/billing/payments", "/a/billing/payouts", "/a/billing/payouts/po_sample_001",
     "/a/billing/reports", "/a/billing/add-student", "/a/billing/import", "/a/coupons", "/a/coupons/new", "/a/discounts", "/a/donations",
-    "/a/reports/students", "/a/reports/teachers", "/a/feedback", "/a/audit", "/a/settings", "/a/settings/home",
+    "/a/reports/students", "/a/reports/teachers", "/a/feedback", "/a/audit", "/a/settings", "/a/settings/home", "/a/settings/emails",
   ].map((path) => ({ path, account: { sub: "acc-admin", email: "admin@ilmulquranus.org", name: "Preview Admin", roles: ["admin", "billing_admin"] }, budget: ADMIN_KB })),
 ];
 

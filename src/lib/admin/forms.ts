@@ -84,6 +84,8 @@ export function opFromForm(f: Form): OpBody | null {
       return { k, familyId, month: str(f, "month"), reason };
     case "fam.refund":
       return { k, familyId, paymentId: str(f, "paymentId"), cents: dollarsToCents(str(f, "amount")) ?? Number.NaN, reason };
+    case "fam.bulkEmail":
+      return { k, familyIds: f.getAll("family").map(String).filter(Boolean) };
     case "billing.create":
       return { k, refs: f.getAll("ref").map(String).filter(Boolean), firstCharge: str(f, "firstCharge"), send: str(f, "send") === "copy" ? "copy" : "email" };
     case "coupon.create": {

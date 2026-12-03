@@ -475,6 +475,7 @@ export const ACTION_LABEL: Record<string, string> = {
   "reg.delete": "Deleted",
   "reg.class": "Class set up",
   "fam.link": "Payment link sent",
+  "fam.bulkEmail": "Email sent to selected",
   "fam.reset": "Payment link reset",
   "fam.sync": "Synced from Stripe",
   "fam.billing": "Billing changed",

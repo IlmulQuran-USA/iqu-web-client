@@ -1,4 +1,5 @@
 import { courseById, type CourseId } from "../../../content/pricing.ts";
+import { socialLinks } from "../../../content/navigation.ts";
 import { site } from "../../../content/site.ts";
 import { HELP_LEVELS, LANGUAGES, labelOf, QURAN_LEVELS, REFERRALS, TEACHER_PREFS, WEEKDAYS } from "../../enroll/options.ts";
 import type { Program, RegistrationInsert } from "../../enroll/record.ts";
@@ -273,7 +274,7 @@ function help(): string {
   return `Need help? ${sentence[0].toUpperCase()}${sentence.slice(1)}.`;
 }
 
-type Layout = {
+export type Layout = {
   title: string;
   greeting: string;
   intro: string[];
@@ -283,25 +284,70 @@ type Layout = {
   nextTitle?: string;
   /** One button after the steps; only an https link is ever rendered. */
   action?: { label: string; href: string };
+  /** A second, outlined button beside the first (the live receipt: View invoice · Open your billing page). */
+  action2?: { label: string; href: string };
   good?: string[];
+  /*
+   * The live billing layout (IQU_Billing_Email, iqu-registration 3.7.22), used by the family billing emails. Each part
+   * is optional, so the enrolment emails above render exactly as before.
+   */
+  /** The hidden preheader line the inbox shows after the subject. */
+  preheader?: string;
+  /** The receipt's top: a status badge, then the amount as the headline and a line under it. */
+  top?: { badge: string; amount: string; sub: string };
+  /** Paragraphs after the details table (the receipt's "Next payment: …"). */
+  after?: string[];
+  /** The "Need help?" box: this sentence, then the contact lines (Email, WhatsApp, Facebook). Replaces the help line. */
+  helpNote?: string;
+  /** "Jazakum Allahu khayran, / The Ilm-Ul-Quran USA team" before the footer. */
+  signOff?: boolean;
+  /** The approved hadith block (decision 19, the enrolment emails). The billing emails leave it out, as live. */
+  hadith?: boolean;
+  /** Footer: the two policy links, "This link is private to your family…", and one extra line. */
+  policies?: boolean;
+  private?: boolean;
+  footerNote?: string;
 };
 
 const safeHref = (href: string) => (/^https:\/\/[^\s"<>]+$/.test(href) ? href : null);
 
+const SIGN_OFF = ["Jazakum Allahu khayran,", `The ${site.name} team`];
+const PRIVATE_LINE = "This link is private to your family. Please do not forward this email.";
+const POLICIES: [label: string, path: string][] = [
+  ["Tuition and Refund Policy", "/legal/refund"],
+  ["Privacy Policy", "/legal/privacy"],
+];
+
+/** The live IQU_Contact lines: Email, WhatsApp, Facebook; a missing one is left out. */
+function contactLines(): [label: string, shown: string, href: string][] {
+  const facebook = socialLinks.find((l) => l.label === "Facebook")?.href;
+  const out: [string, string, string][] = [];
+  if (site.email) out.push(["Email", site.email, `mailto:${site.email}`]);
+  if (site.whatsapp) out.push(["WhatsApp", site.whatsapp.display, site.whatsapp.href]);
+  if (facebook) out.push(["Facebook", facebook, facebook]);
+  return out;
+}
+
 /** One formal layout (inventory §9.2): 600 px table, a plain-text twin, the hadith block. */
-function render(l: Layout): { html: string; text: string } {
+export function render(l: Layout): { html: string; text: string } {
   const details = l.details.filter(([, v]) => v.trim());
-  const href = l.action ? safeHref(l.action.href) : null;
-  const action = l.action && href ? { label: l.action.label, href } : null;
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(l.title)}</title></head>
+  const button = (a?: { label: string; href: string }) => (a && safeHref(a.href) ? { label: a.label, href: safeHref(a.href)! } : null);
+  const action = button(l.action);
+  const action2 = button(l.action2);
+  const hadith = l.hadith !== false;
+  const origin = `https://${site.domain}`;
+  const footerLines = [l.private ? PRIVATE_LINE : "", l.footerNote?.trim() ?? ""].filter(Boolean);
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(l.title || site.name)}</title></head>
 <body style="margin:0;padding:0;background:#f4f5f7;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f7;"><tr><td align="center" style="padding:24px 12px;">
+${l.preheader ? `<div style="display:none;max-height:0;max-width:0;overflow:hidden;font-size:1px;line-height:1px;color:#f4f5f7;opacity:0;">${esc(l.preheader)}</div>\n` : ""}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f7;"><tr><td align="center" style="padding:24px 12px;">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:8px;font-family:Arial,Helvetica,sans-serif;color:#1f2933;">
 <tr><td style="padding:24px 32px 8px;font-size:14px;font-weight:bold;letter-spacing:.08em;text-transform:uppercase;color:#3d4a5c;">${esc(site.name)}</td></tr>
-<tr><td style="padding:8px 32px 0;"><h1 style="margin:0;font-size:22px;line-height:1.3;color:#1f2933;">${esc(l.title)}</h1></td></tr>
-<tr><td style="padding:16px 32px 0;font-size:16px;line-height:1.6;">
-<p style="margin:0 0 12px;">${esc(l.greeting)}</p>
-${l.intro.map((p) => `<p style="margin:0 0 12px;">${esc(p)}</p>`).join("\n")}
+${l.title ? `<tr><td style="padding:8px 32px 0;"><h1 style="margin:0;font-size:22px;line-height:1.3;color:#1f2933;">${esc(l.title)}</h1></td></tr>\n` : ""}${
+    l.top
+      ? `<tr><td align="center" style="padding:16px 32px 0;"><p style="margin:0 0 10px;"><span style="display:inline-block;background:#edf7ef;color:#1d5b34;border-radius:999px;padding:5px 14px;font-size:13px;font-weight:bold;">&#10003; ${esc(l.top.badge)}</span></p><h1 style="margin:0;font-size:32px;line-height:1.25;color:#1f2933;">${esc(l.top.amount)}</h1><p style="margin:2px 0 0;font-size:14px;color:#5b6675;">${esc(l.top.sub)}</p></td></tr>\n`
+      : ""
+  }<tr><td style="padding:16px 32px 0;font-size:16px;line-height:1.6;">
+${l.greeting ? `<p style="margin:0 0 12px;">${esc(l.greeting)}</p>\n` : ""}${l.intro.map((p) => `<p style="margin:0 0 12px;">${esc(p)}</p>`).join("\n")}
 </td></tr>
 ${
   details.length
@@ -316,8 +362,16 @@ ${
     : ""
 }
 ${
+  l.after?.length
+    ? `<tr><td style="padding:8px 32px 0;font-size:15px;line-height:1.6;">${l.after.map((p) => `<p style="margin:0 0 8px;">${esc(p)}</p>`).join("")}</td></tr>\n`
+    : ""
+}${
   action
-    ? `<tr><td style="padding:20px 32px 0;"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:#1f2933;border-radius:8px;"><a href="${esc(action.href)}" style="display:inline-block;padding:14px 24px;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;">${esc(action.label)}</a></td></tr></table></td></tr>`
+    ? `<tr><td style="padding:20px 32px 0;"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:#1f2933;border-radius:8px;"><a href="${esc(action.href)}" style="display:inline-block;padding:14px 24px;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;">${esc(action.label)}</a></td>${
+        action2
+          ? `<td style="width:12px;"></td><td style="border:2px solid #1f2933;border-radius:8px;"><a href="${esc(action2.href)}" style="display:inline-block;padding:12px 22px;font-size:16px;font-weight:bold;color:#1f2933;text-decoration:none;">${esc(action2.label)}</a></td>`
+          : ""
+      }</tr></table></td></tr>`
     : ""
 }
 ${
@@ -325,34 +379,46 @@ ${
     ? `<tr><td style="padding:16px 32px 0;"><h2 style="margin:0 0 8px;font-size:17px;">Good to know</h2>${l.good.map((g) => `<p style="margin:0 0 8px;font-size:15px;line-height:1.6;">${esc(g)}</p>`).join("")}</td></tr>`
     : ""
 }
-<tr><td style="padding:16px 32px 0;font-size:15px;line-height:1.6;">${esc(help())}</td></tr>
-<tr><td style="padding:24px 32px 28px;">
+${
+  l.helpNote
+    ? `<tr><td style="padding:16px 32px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef4f8;border-radius:8px;font-size:15px;line-height:1.6;"><tr><td style="padding:14px 16px;"><p style="margin:0 0 6px;font-weight:bold;">Need help?</p><p style="margin:0 0 8px;">${esc(l.helpNote)}</p><p style="margin:0;">${contactLines()
+        .map(([label, shown, href]) => `${esc(label)}: <a href="${esc(href)}" style="color:#1f2933;text-decoration:underline;">${esc(shown)}</a>`)
+        .join("<br>")}</p></td></tr></table></td></tr>`
+    : `<tr><td style="padding:16px 32px 0;font-size:15px;line-height:1.6;">${esc(help())}</td></tr>`
+}
+${l.signOff ? `<tr><td style="padding:16px 32px 0;font-size:16px;line-height:1.6;"><p style="margin:0;">${SIGN_OFF.map(esc).join("<br>")}</p></td></tr>\n` : ""}${
+    hadith
+      ? `<tr><td style="padding:24px 32px 28px;">
 <p lang="ar" dir="rtl" style="margin:0;font-size:22px;line-height:2;text-align:right;color:#1f2933;">${HADITH_AR}</p>
 <p style="margin:4px 0 0;font-size:15px;line-height:1.6;">${esc(HADITH_EN)}</p>
 <p style="margin:4px 0 0;font-size:13px;color:#5b6675;">${esc(HADITH_CITE)}</p>
-</td></tr>
-<tr><td style="padding:0 32px 24px;font-size:12px;line-height:1.5;color:#5b6675;">${esc(site.name)} · ${esc(site.legalName)} · ${esc(site.taxStatus)} · EIN ${esc(site.ein)}</td></tr>
+</td></tr>`
+      : `<tr><td style="padding:12px 32px 0;"></td></tr>`
+  }
+<tr><td style="padding:${hadith ? "0" : "12px"} 32px 24px;font-size:12px;line-height:1.5;color:#5b6675;">${esc(site.name)} · ${esc(site.legalName)} · ${esc(site.taxStatus)} · EIN ${esc(site.ein)}${
+    l.policies ? `<br>${POLICIES.map(([label, path]) => `<a href="${esc(origin + path)}" style="color:#5b6675;text-decoration:underline;">${esc(label)}</a>`).join(" · ")}` : ""
+  }${footerLines.map((x) => `<br><span style="display:inline-block;margin-top:8px;">${esc(x)}</span>`).join("")}</td></tr>
 </table></td></tr></table></body></html>`;
 
   const text = [
     site.name,
     "",
-    l.title,
-    "",
-    l.greeting,
-    "",
+    ...(l.title ? [l.title, ""] : []),
+    ...(l.top ? [l.top.badge, l.top.amount, l.top.sub, ""] : []),
+    ...(l.greeting ? [l.greeting, ""] : []),
     ...l.intro.flatMap((p) => [p, ""]),
     ...(details.length ? [...details.map(([k, v]) => `${k}: ${v}`), ""] : []),
     ...(l.next.length ? [l.nextTitle ?? "What happens next", ...l.next.map((n, i) => `${i + 1}. ${n}`), ""] : []),
-    ...(action ? [`${action.label}: ${action.href}`, ""] : []),
+    ...(l.after?.length ? l.after.flatMap((p) => [p, ""]) : []),
+    ...(action ? [`${action.label}: ${action.href}`, ...(action2 ? [`${action2.label}: ${action2.href}`] : []), ""] : []),
     ...(l.good?.length ? ["Good to know", ...l.good, ""] : []),
-    help(),
+    ...(l.helpNote ? ["Need help?", l.helpNote, ...contactLines().map(([label, shown]) => `${label}: ${shown}`)] : [help()]),
     "",
-    HADITH_AR,
-    HADITH_EN,
-    HADITH_CITE,
-    "",
+    ...(l.signOff ? [...SIGN_OFF, ""] : []),
+    ...(hadith ? [HADITH_AR, HADITH_EN, HADITH_CITE, ""] : []),
     `${site.name} · ${site.legalName} · ${site.taxStatus} · EIN ${site.ein}`,
+    ...(l.policies ? POLICIES.map(([label, path]) => `${label}: ${origin}${path}`) : []),
+    ...footerLines,
   ].join("\n");
   return { html, text };
 }

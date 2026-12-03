@@ -209,6 +209,9 @@ export default async function SettingsPage() {
             ))}
           </ul>
           <p className="mt-3 text-ui text-ink-muted">Editing the wording arrives with the live email sender. WhatsApp messages are always sent by a person.</p>
+          <Link href="/a/settings/emails" className="mt-2 inline-flex min-h-11 items-center text-ui text-link underline underline-offset-2">
+            Preview the family emails
+          </Link>
         </Panel>
 
         <Panel title="Stripe maintenance">

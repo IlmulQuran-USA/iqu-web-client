@@ -33,10 +33,25 @@ export function messageKindFor(b: BillingAccount): MessageKind {
   return "account";
 }
 
-const usd = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
+export const usd = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const LONG_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const dayText = (ymd: string) => `${Number(ymd.slice(8, 10))} ${MONTHS[Number(ymd.slice(5, 7)) - 1]} ${ymd.slice(0, 4)}`;
+export const LONG_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+export const dayText = (ymd: string) => `${Number(ymd.slice(8, 10))} ${MONTHS[Number(ymd.slice(5, 7)) - 1]} ${ymd.slice(0, 4)}`;
+
+/** Live IQU_Billing_Arrears::first_payment: a month missed before the card is added is charged with the first payment. */
+export function firstPaymentText(billing: BillingAccount, firstCharge: string): string {
+  const owed = billing.owedMonths.reduce((s, m) => s + m.amountCents, 0);
+  return owed && !billing.freeMonth
+    ? `${dayText(firstCharge)} — ${usd(billing.monthlyCents + owed)} (${monthsLabel([firstCharge, ...billing.owedMonths.map((m) => m.month)])})`
+    : `${dayText(firstCharge)} (${monthsLabel([firstCharge])})`;
+}
+
+/** Live IQU_Billing_Arrears::failed_sentence: an unpaid month is charged together with the next one. */
+export function failedSentence(billing: BillingAccount): string | null {
+  return (billing.status === "past_due" || billing.status === "unpaid") && billing.nextChargeOn
+    ? `If it is still unpaid, it will be charged together with next month's tuition on ${dayText(billing.nextChargeOn)}.`
+    : null;
+}
 /** Live months_label: "November tuition" · "October and November tuition" (earliest first, each month once). */
 export function monthsLabel(months: string[]): string {
   const names = [...new Set(months.map((m) => m.slice(0, 7)))].sort().map((m) => LONG_MONTHS[Number(m.slice(5, 7)) - 1]);
@@ -82,19 +97,9 @@ export function paymentMessage(
   const amount = allCovered ? "covered by a scholarship" : usd(billing.monthlyCents);
   // Part covered: name who is covered, so no child reads as a $0 line.
   const coveredLine = covered.length && !allCovered ? `${kidsText(covered.map((l) => nameOf(l.studentId)))}'s classes are fully covered by a scholarship.` : null;
-  const owed = billing.owedMonths.reduce((s, m) => s + m.amountCents, 0);
   const free = Boolean(billing.freeMonth);
-  // Live first_payment: a month missed before the card is added is charged with the first payment.
-  const firstLine = !firstCharge
-    ? null
-    : owed && !free
-      ? `First payment: ${dayText(firstCharge)} — ${usd(billing.monthlyCents + owed)} (${monthsLabel([firstCharge, ...billing.owedMonths.map((m) => m.month)])})`
-      : `First payment: ${dayText(firstCharge)} (${monthsLabel([firstCharge])})`;
-  // Live failed_sentence: an unpaid month is charged with the next one.
-  const failedLine =
-    (billing.status === "past_due" || billing.status === "unpaid") && billing.nextChargeOn
-      ? `If it is still unpaid, it will be charged together with next month's tuition on ${dayText(billing.nextChargeOn)}.`
-      : null;
+  const firstLine = firstCharge ? `First payment: ${firstPaymentText(billing, firstCharge)}` : null;
+  const failedLine = failedSentence(billing);
   // Live greeting_name: the guardian's first name, else the first student's.
   const greetName = family.guardianName.trim().split(" ")[0] || students[0]?.firstName || "";
 

@@ -9,6 +9,7 @@ import { day, money, month, when, fundName } from "@/components/admin/format";
 import { Facts, Panel } from "@/components/admin/Panel";
 import { StatusChip } from "@/components/admin/StatusChip";
 import { courseById } from "@/content/pricing";
+import { emailBlockedReason, emailFactsFor, familyEmailFor } from "@/lib/admin/billing-emails";
 import { MESSAGE_KINDS, messageKindFor, paymentMessage, whatsappHref, whatsappWarning } from "@/lib/admin/messages";
 import { billingAdminGate, billingRuns, lastPaidLine, REFUND_REASONS, removeGuard, STOP_REASONS } from "@/lib/admin/ops";
 import { ACTION_LABEL } from "@/lib/admin/tables";
@@ -64,13 +65,16 @@ export default async function FamilyPage({ params }: { params: Promise<{ id: str
   const people = b.lines.map((l) => ({ id: l.studentId, firstName: nameOf(l.studentId).split(" ")[0] }));
   const phone = regOf(b.lines[0]?.studentId ?? "")?.whatsapp ?? "";
   const link = ctx.preview ? "[the family's secure payment link]" : "";
-  // The Zelle line only while Zelle is still accepted (live: the optional "Zelle end date" setting).
   // As live: the Zelle line follows the settings date whenever one is set (owner, 3 Dec 2026: editable as live).
   const zelleEnd = s.settings.zelleEndDate || null;
   const messages = MESSAGE_KINDS.map((m) => {
     const text = paymentMessage(m.kind, { family: { guardianName: guardian }, billing: b, students: people, link, firstCharge: b.nextChargeOn, zelleEnd });
     return { kind: m.kind, label: m.label, text, href: whatsappHref(phone, text) };
   });
+  // The email Send email sends (live email_content: the kind that fits the status), shown before it goes (gap 8).
+  const facts = emailFactsFor(s, id);
+  const mail = facts ? familyEmailFor(facts) : null;
+  const mailBlocked = emailBlockedReason(family?.email);
   const gate = billingAdminGate(ctx.viewer.roles);
   const runs = billingRuns(b);
   const stopped = ["ending", "paused", "canceled"].includes(b.status);
@@ -320,7 +324,7 @@ export default async function FamilyPage({ params }: { params: Promise<{ id: str
         </div>
 
         <div className="space-y-6">
-          <Panel title="Message to the family">
+          <Panel title="Message to the family" id="message">
             <CopyMessageCard options={messages} initial={messageKindFor(b)} familyId={id} preview={ctx.preview} warning={whatsappWarning(phone)} />
           </Panel>
           <Panel title="Messages from this family" id="family-messages">
@@ -374,7 +378,18 @@ export default async function FamilyPage({ params }: { params: Promise<{ id: str
           </Panel>
           <Panel title="Payment link">
             <div className="flex flex-col items-start gap-3">
-              <ActionForm hidden={{ k: "fam.link", familyId: id, channel: "email" }} submit={fa?.linkEmailedAt ? "Resend email" : "Send email"} done="Email recorded. Preview: nothing was sent." variant="secondary" />
+              {mail ? (
+                <div className="w-full min-w-0 text-ui">
+                  <p className="text-ink-muted">The email that goes out now</p>
+                  <p className="font-medium text-ink">{mail.subject}</p>
+                  <details className="mt-1">
+                    <summary className="inline-flex min-h-11 cursor-pointer items-center text-link underline underline-offset-2">Read the email</summary>
+                    <pre className="mt-2 max-h-80 overflow-y-auto rounded-input bg-surface-2 p-3 font-sans text-ui whitespace-pre-wrap text-ink">{mail.text}</pre>
+                  </details>
+                </div>
+              ) : null}
+              <ActionForm hidden={{ k: "fam.link", familyId: id, channel: "email" }} submit={fa?.linkEmailedAt ? "Resend email" : "Send email"} done="Email recorded. Preview: nothing was sent." variant="secondary" disabled={Boolean(mailBlocked)} />
+              {mailBlocked ? <p className="text-ui text-ink-muted">{mailBlocked} Send the message on WhatsApp instead.</p> : null}
               <ActionDialog trigger="Reset link" triggerVariant="ghost" title="Reset the payment link?" description="The old link stops working. Send the new one by email or WhatsApp." hidden={{ k: "fam.reset", familyId: id, done: "Link reset. Send the new link." }} submit="Reset link" />
               <ActionForm hidden={{ k: "fam.sync", familyId: id }} submit="Sync from Stripe" done="Synced (preview: sample data)." variant="ghost" />
             </div>

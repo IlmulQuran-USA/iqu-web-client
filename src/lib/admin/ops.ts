@@ -5,6 +5,7 @@ import type { RegistrationStatus } from "../../data/contracts/registrations.ts";
 import type { Role } from "../auth/session.ts";
 import type { FamilyOpBody } from "../../data/contracts/family.ts";
 import { applyFamilyOp, FAMILY_OPS, type FamilyOp } from "../family/ops.ts";
+import { BULK_MAX, bulkOutcome, emailBlockedReason } from "./billing-emails.ts";
 import { COUPON_PATTERN, couponCourseLabel as courseLabelForKey } from "./coupons.ts";
 
 /*
@@ -41,6 +42,8 @@ export type OpBody =
   | { k: "reg.delete"; ref: string; typedName: string }
   | { k: "reg.class"; ref: string; teacherId: string; zoomUrl: string; host: string; days: string[]; time: string }
   | { k: "fam.link"; familyId: string; channel: "email" | "whatsapp" }
+  /** Live "Send email to selected" (3.7.22): the email of each family's kind, at most 25 families. */
+  | { k: "fam.bulkEmail"; familyIds: string[] }
   | { k: "fam.reset"; familyId: string }
   | { k: "fam.sync"; familyId: string }
   | { k: "fam.billing"; familyId: string; action: "stop" | "resume" | "cancel" | "end_scholarship" | "remove"; studentId?: string; reason: string }
@@ -317,6 +320,16 @@ export function validateOp(op: OpBody, s: AdminSnapshot, actor: Actor): string |
       if (op.host && !s.zoomAccounts.some((a) => a.id === op.host)) return "Choose a Zoom host account from the pool.";
       return /^\d{2}:\d{2}$/.test(op.time) ? null : "Choose the class time.";
     case "fam.link":
+      if (!billingOf(s, op.familyId)) return "This family has no billing yet.";
+      // Live send_email: no email without a valid address (WhatsApp still works).
+      return op.channel === "email" ? emailBlockedReason(s.families.find((f) => f.id === op.familyId)?.email) : null;
+    case "fam.bulkEmail": {
+      // Live handle_bulk_email: each family once; nothing, or more than 25, sends nothing.
+      const ids = [...new Set(op.familyIds.filter(Boolean))];
+      if (!ids.length) return "Nothing was selected.";
+      if (ids.length > BULK_MAX) return `Please choose at most ${BULK_MAX} families at a time. Nothing was sent.`;
+      return null;
+    }
     case "fam.reset":
     case "fam.sync":
     case "fam.reviewed":
@@ -608,6 +621,23 @@ function applyAdminOp(s: AdminSnapshot, op: OpBody & { id: string; at: string; a
       const b = billingOf(s, op.familyId)!;
       if (b.status === "not_sent") b.status = "link_sent";
       audit(s, op, "family", op.familyId, null, op.channel === "email" ? "link emailed (preview: nothing sent)" : "marked as sent on WhatsApp");
+      return;
+    }
+    case "fam.bulkEmail": {
+      // One outcome per family, decided before any change (the check page shows the same list); each logged.
+      const outcomes = [...new Set(op.familyIds.filter(Boolean))].map((id) => bulkOutcome(s, id));
+      for (const o of outcomes) {
+        if (o.sent) {
+          const fa = s.familyAdmin.find((x) => x.familyId === o.familyId);
+          if (fa) {
+            fa.linkEmailedAt = op.at;
+            fa.linkOutdated = false;
+          }
+          const b = billingOf(s, o.familyId)!;
+          if (b.status === "not_sent") b.status = "link_sent";
+        }
+        audit(s, { ...op, id: `${op.id}-${o.familyId}` }, "family", o.familyId, null, `bulk email: ${o.sent ? `${o.subject} (preview: nothing sent)` : o.text}`);
+      }
       return;
     }
     case "fam.reset": {

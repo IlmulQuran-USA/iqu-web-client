@@ -27,14 +27,20 @@ type Props<R> = {
   rowHref?: (row: R) => string;
   /** Extra cells at the end (row actions). */
   actions?: (row: R) => ReactNode;
-  /** A checkbox per row, posted with this name to `selection.action`. */
-  selection?: { name: string; action: string; label: string; method?: "get" | "post"; eligible?: (row: R) => boolean };
+  /**
+   * A checkbox per row, posted with this name to `selection.action`. With several selections, each row takes the
+   * first one it is eligible for (the live billing list: "Not set up" rows tick for links, rows on billing for email),
+   * and `value` picks what the box posts (default: the row id).
+   */
+  selection?: Selection<R> | Selection<R>[];
   empty?: string;
   /** Hidden params the filter form must keep (e.g. the archived view). */
   keep?: string[];
   toolbar?: ReactNode;
   exportable?: boolean;
 };
+
+type Selection<R> = { name: string; action: string; label: string; method?: "get" | "post"; eligible?: (row: R) => boolean; value?: (row: R) => string; hint?: string };
 
 const qs = (p: Params, patch: Params) => {
   const u = new URLSearchParams();
@@ -43,8 +49,11 @@ const qs = (p: Params, patch: Params) => {
   return s ? `?${s}` : "";
 };
 
-export function DataTable<R>({ def, snap, params, basePath, render = {}, show, rowHref, actions, selection, empty, keep = [], toolbar, exportable = true }: Props<R>) {
+export function DataTable<R>({ def, snap, params, basePath, render = {}, show, rowHref, actions, selection: sel, empty, keep = [], toolbar, exportable = true }: Props<R>) {
   const res = queryTable(def, snap, params);
+  const selections = sel ? (Array.isArray(sel) ? sel : [sel]) : [];
+  const selection = selections.length > 0;
+  const formId = (i: number) => `table-${def.key}-selection${i ? `-${i}` : ""}`;
   const cols = def.columns.filter((c) => c.only !== "file" && (!show || show.includes(c.key)));
   const from = res.total ? (res.page - 1) * res.size + 1 : 0;
   const to = Math.min(res.total, res.page * res.size);
@@ -95,12 +104,17 @@ export function DataTable<R>({ def, snap, params, basePath, render = {}, show, r
               <tr key={id} className="border-t border-rule align-top hov:bg-surface-2/60">
                 {selection ? (
                   <td className="px-3 py-1">
-                    {!selection.eligible || selection.eligible(row) ? (
-                      <label className="flex size-11 items-center justify-center">
-                        <input type="checkbox" name={selection.name} value={id} form={`${tableId}-selection`} className="size-4 accent-(--primary)" />
-                        <span className="sr-only">Select {id}</span>
-                      </label>
-                    ) : null}
+                    {(() => {
+                      const i = selections.findIndex((x) => !x.eligible || x.eligible(row));
+                      if (i < 0) return null;
+                      const x = selections[i];
+                      return (
+                        <label className="flex size-11 items-center justify-center">
+                          <input type="checkbox" name={x.name} value={x.value ? x.value(row) : id} form={formId(i)} className="size-4 accent-(--primary)" />
+                          <span className="sr-only">{selections.length > 1 ? `Select ${id} for ${x.label.toLowerCase().replace(/ to selected$/, "")}` : `Select ${id}`}</span>
+                        </label>
+                      );
+                    })()}
                   </td>
                 ) : null}
                 {cols.map((c, i) => {
@@ -220,12 +234,22 @@ export function DataTable<R>({ def, snap, params, basePath, render = {}, show, r
       </form>
 
       {selection ? (
-        <form id={`${tableId}-selection`} method={selection.method ?? "get"} action={selection.action} className="flex items-center gap-3">
-          <button type="submit" className="inline-flex min-h-11 items-center rounded-button bg-primary px-4 text-ui font-medium text-paper hov:bg-primary-hover">
-            {selection.label}
-          </button>
-          <span className="text-ui text-ink-muted">Tick the rows first (at most 25).</span>
-        </form>
+        <div className="flex flex-wrap items-center gap-3">
+          {selections.map((x, i) => (
+            <form key={x.name + x.action} id={formId(i)} method={x.method ?? "get"} action={x.action}>
+              <button
+                type="submit"
+                className={cn(
+                  "inline-flex min-h-11 items-center rounded-button px-4 text-ui font-medium",
+                  i === 0 ? "bg-primary text-paper hov:bg-primary-hover" : "border border-ink-body text-ink-body hov:bg-ink/6 act:bg-ink/12",
+                )}
+              >
+                {x.label}
+              </button>
+            </form>
+          ))}
+          <span className="text-ui text-ink-muted">{selections[0].hint ?? "Tick the rows first (at most 25)."}</span>
+        </div>
       ) : null}
 
       {table}

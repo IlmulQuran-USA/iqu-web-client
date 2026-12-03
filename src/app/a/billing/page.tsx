@@ -17,7 +17,8 @@ import { BILLING_PILL, billingPill, billingTable } from "@/lib/admin/tables";
  * (All · Not set up · Needs course · Link sent · Active · Payment problem ·
  * Not billed), search, the live columns, and per row: open the family, check
  * and send the payment link, choose a course, or mark as left (with a
- * reason). Tick up to 25 rows to send links in one go. Exports follow the
+ * reason). Tick up to 25 rows to send links in one go ("Not set up"), or to
+ * email families already on billing (live 3.7.22). Exports follow the
  * visible filters. One subscription per family, no sibling discount (D1).
  */
 
@@ -74,7 +75,11 @@ export default async function BillingPage({ searchParams }: SearchParams) {
           basePath="/a/billing"
           show={["ref", "student", "guardian", "course", "regular", "discount", "monthly", "billing", "first"]}
           rowHref={(x) => `/a/registrations/${x.r.reference}`}
-          selection={{ name: "ref", action: "/a/billing/send", label: "Send links to selected", eligible: (x) => Boolean(x.r.courseId) && ["not_set_up", "link_sent"].includes(billingPill(x)) }}
+          selection={[
+            { name: "ref", action: "/a/billing/send", label: "Send links to selected", eligible: (x) => Boolean(x.r.courseId) && billingPill(x) === "not_set_up" },
+            // Live 3.7.22: a student already on billing ticks for "Send email to selected" (its own box: links and emails never mix).
+            { name: "family", action: "/a/billing/email", label: "Send email to selected", eligible: (x) => Boolean(x.b) && !x.r.leftAt, value: (x) => x.b!.familyId },
+          ]}
           empty="No monthly students yet."
           render={{
             guardian: (x) => x.r.guardianName ?? <span className="text-ink-muted">Adult learner</span>,
