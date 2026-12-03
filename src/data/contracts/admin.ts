@@ -156,8 +156,15 @@ export type Payout = {
   amountCents: number;
   status: "paid" | "in_transit" | "failed";
   bank: string;
-  lines: { family: string | null; students: string; type: "tuition" | "summer" | "refund" | "other"; grossCents: number; feeCents: number; refundCents: number }[];
+  /**
+   * One balance line each. `customer` is the Stripe customer id when the line has one: with no IQU family behind it
+   * (family null), the page shows "Not in IQU" and the id (live P9), so a payment from outside IQU is not missed.
+   */
+  lines: { family: string | null; customer?: string | null; students: string; type: "tuition" | "summer" | "refund" | "other"; grossCents: number; feeCents: number; refundCents: number }[];
 };
+
+/** "Not in IQU": a Stripe customer with no IQU family (live IQU_Billing_Payouts). */
+export const notInIqu = (l: Payout["lines"][number]) => !l.family && Boolean(l.customer);
 
 export type WaitlistEntry = { id: string; name: string; email: string; country: string; countryName: string; program: "monthly" | "weekend" | "summer"; source: string; joinedAt: string };
 

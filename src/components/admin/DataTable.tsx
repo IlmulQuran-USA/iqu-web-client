@@ -45,7 +45,7 @@ const qs = (p: Params, patch: Params) => {
 
 export function DataTable<R>({ def, snap, params, basePath, render = {}, show, rowHref, actions, selection, empty, keep = [], toolbar, exportable = true }: Props<R>) {
   const res = queryTable(def, snap, params);
-  const cols = def.columns.filter((c) => !show || show.includes(c.key));
+  const cols = def.columns.filter((c) => c.only !== "file" && (!show || show.includes(c.key)));
   const from = res.total ? (res.page - 1) * res.size + 1 : 0;
   const to = Math.min(res.total, res.page * res.size);
   const filtered = Boolean(params.q || def.filters.some((f) => params[f.key]) || (def.pills && params[def.pills.key]));

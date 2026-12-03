@@ -9,8 +9,8 @@ import { day, money, month, when, fundName } from "@/components/admin/format";
 import { Facts, Panel } from "@/components/admin/Panel";
 import { StatusChip } from "@/components/admin/StatusChip";
 import { courseById } from "@/content/pricing";
-import { MESSAGE_KINDS, messageKindFor, paymentMessage, whatsappHref } from "@/lib/admin/messages";
-import { billingAdminGate, billingRuns, REFUND_REASONS, STOP_REASONS } from "@/lib/admin/ops";
+import { MESSAGE_KINDS, messageKindFor, paymentMessage, whatsappHref, whatsappWarning } from "@/lib/admin/messages";
+import { billingAdminGate, billingRuns, lastPaidLine, REFUND_REASONS, removeGuard, STOP_REASONS } from "@/lib/admin/ops";
 import { ACTION_LABEL } from "@/lib/admin/tables";
 import { confirmLinkClaims, linkSecret, signLink } from "@/lib/family/signed-link";
 
@@ -64,8 +64,10 @@ export default async function FamilyPage({ params }: { params: Promise<{ id: str
   const people = b.lines.map((l) => ({ id: l.studentId, firstName: nameOf(l.studentId).split(" ")[0] }));
   const phone = regOf(b.lines[0]?.studentId ?? "")?.whatsapp ?? "";
   const link = ctx.preview ? "[the family's secure payment link]" : "";
+  // The Zelle line only while Zelle is still accepted (live: the optional "Zelle end date" setting).
+  const zelleEnd = s.settings.zelleEndDate && s.settings.zelleEndDate >= s.anchor ? s.settings.zelleEndDate : null;
   const messages = MESSAGE_KINDS.map((m) => {
-    const text = paymentMessage(m.kind, { family: { guardianName: guardian }, billing: b, students: people, link, firstCharge: b.nextChargeOn });
+    const text = paymentMessage(m.kind, { family: { guardianName: guardian }, billing: b, students: people, link, firstCharge: b.nextChargeOn, zelleEnd });
     return { kind: m.kind, label: m.label, text, href: whatsappHref(phone, text) };
   });
   const gate = billingAdminGate(ctx.viewer.roles);
@@ -175,7 +177,17 @@ export default async function FamilyPage({ params }: { params: Promise<{ id: str
                             <ReasonFields codes={STOP_REASONS} />
                           </ActionDialog>
                         ) : null}
-                        <ActionDialog trigger="Remove" triggerVariant="ghost" title={`Remove ${nameOf(l.studentId)} from this billing?`} description="The other children stay on the family's subscription; the total goes down from the next 1st." hidden={{ k: "fam.billing", familyId: id, action: "remove", studentId: l.studentId, done: "Removed from the family's billing." }} submit="Remove student" danger>
+                        <ActionDialog
+                          trigger="Remove"
+                          triggerVariant="ghost"
+                          title={`Remove ${nameOf(l.studentId)} from this billing?`}
+                          description={
+                            lastPaidLine(b, l.studentId)
+                              ? `${nameOf(l.studentId)} is the last student billed: removing them stops billing for the whole family (Stop billing).`
+                              : "Their line comes off the family's monthly payment with no proration: the period already paid is not changed, and the next charge leaves them out. The other students are not changed."
+                          }
+                          disabledReason={removeGuard(b) ?? undefined}
+                          hidden={{ k: "fam.billing", familyId: id, action: "remove", studentId: l.studentId, done: "Removed from the family's billing." }} submit="Remove student" danger>
                           <ReasonFields codes={STOP_REASONS} />
                         </ActionDialog>
                       </span>
@@ -308,7 +320,7 @@ export default async function FamilyPage({ params }: { params: Promise<{ id: str
 
         <div className="space-y-6">
           <Panel title="Message to the family">
-            <CopyMessageCard options={messages} initial={messageKindFor(b)} familyId={id} preview={ctx.preview} />
+            <CopyMessageCard options={messages} initial={messageKindFor(b)} familyId={id} preview={ctx.preview} warning={whatsappWarning(phone)} />
           </Panel>
           <Panel title="Messages from this family" id="family-messages">
             {threads.length === 0 ? (

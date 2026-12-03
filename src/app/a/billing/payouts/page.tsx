@@ -1,14 +1,17 @@
 import Link from "next/link";
 import { adminContext, AdminShell, adminMeta, flatParams, type SearchParams } from "@/components/admin/AdminPage";
-import { day, money, when } from "@/components/admin/format";
-import { PageHeader } from "@/components/admin/Panel";
+import { day, money, month, when } from "@/components/admin/format";
+import { Kpis, PageHeader } from "@/components/admin/Panel";
+import { payoutCards } from "@/lib/admin/kpis";
 import { StatusChip } from "@/components/admin/StatusChip";
 import { ButtonLink } from "@/components/ui/Button";
 
 /*
- * /a/billing/payouts (live plugin P9): Stripe payouts to the bank, newest
- * first, three months at a time with Load more; Refresh reads them again
- * (read only; nothing is stored). Each opens its detail.
+ * /a/billing/payouts (live plugin P9): the three cards (paid out this month,
+ * last month, next payout), then Stripe payouts to the bank, newest first,
+ * three months at a time with Load more; Refresh reads them again (read only;
+ * nothing is stored). Each opens its detail, where a line from a Stripe
+ * customer with no IQU family shows "Not in IQU".
  */
 
 export const instant = false;
@@ -22,6 +25,8 @@ export default async function PayoutsPage({ searchParams }: SearchParams) {
   const cutoff = new Date(new Date(`${s.anchor}T12:00:00Z`).getTime() - months * 30 * 86_400_000).toISOString().slice(0, 10);
   const shown = s.payouts.filter((p) => p.arrival >= cutoff);
   const more = s.payouts.length > shown.length;
+  const cards = payoutCards(s);
+  const payouts = (n: number) => `${n} ${n === 1 ? "payout" : "payouts"}`;
 
   return (
     <AdminShell ctx={ctx} title="Payouts" current="/a/billing/payouts">
@@ -35,6 +40,15 @@ export default async function PayoutsPage({ searchParams }: SearchParams) {
         }
       />
       <p className="mb-4 text-ui text-ink-muted">Last read {when(s.now)}{ctx.preview ? " · Preview: sample payouts, Stripe is not connected" : ""}</p>
+      <div className="mb-6">
+        <Kpis
+          items={[
+            { label: "Paid out this month", value: money(cards.thisMonth.cents), note: `${payouts(cards.thisMonth.count)} · ${month(cards.thisMonth.month)}` },
+            { label: "Paid out last month", value: money(cards.lastMonth.cents), note: `${payouts(cards.lastMonth.count)} · ${month(cards.lastMonth.month)}` },
+            { label: "Next payout", value: cards.next ? money(cards.next.amountCents) : "—", note: cards.next ? `Expected ${day(cards.next.arrival)}` : "None pending" },
+          ]}
+        />
+      </div>
       <div className="relative overflow-x-auto rounded-card border border-rule">
         <table className="w-full min-w-max text-left text-ui">
           <caption className="sr-only">Payouts</caption>

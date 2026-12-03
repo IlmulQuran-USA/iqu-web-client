@@ -1,7 +1,7 @@
 import { courseById } from "../../content/pricing.ts";
 import type { AdminSnapshot } from "../../data/contracts/admin.ts";
 import type { BillingAccount } from "../../data/contracts/billing.ts";
-import type { Filter, Params, TableDef } from "./tables.ts";
+import { billingTable, type BillingRow, type Filter, type Params, type TableDef } from "./tables.ts";
 
 /*
  * More admin lists (portal Batch 2): students, the student and teacher
@@ -159,21 +159,49 @@ export const teacherReportTable: TableDef<ReportRow> = {
 
 /* ── Billing reports ──────────────────────────────────────────────────── */
 
-export type ReconRow = { b: BillingAccount; family: string; expected: number; paid: number };
+/** The reports' Students dataset: Student billing without the students who left (live 3.7.9: Left leaves billing exports). */
+export const billingReportTable: TableDef<BillingRow> = {
+  ...billingTable,
+  key: "billing-report",
+  title: "Billing report: students",
+  rows: (s, p) => billingTable.rows(s, p).filter((x) => !x.r.leftAt),
+};
+
+export type ReconRow = { b: BillingAccount; family: string; expected: number; paid: number; invoice: string };
+
+const INVOICE_LABEL: Record<string, string> = { paid: "Paid", failed: "Failed", open: "Open", refunded: "Refunded" };
+/** Live: the families whose next charge falls in the month, before Stripe has invoiced it. */
+const DUE_STATUSES = new Set(["free_month", "waiting_first_charge", "active"]);
+
+/**
+ * Per family for one tuition month (live ds_reconciliation, 3.7.14): expected = what was invoiced for the month,
+ * without refunded invoices (a waived month is never expected), or the monthly amount when the charge is due that
+ * month but not invoiced yet ("Due, no invoice yet"). Paid = paid invoices less refunds. Most owed first.
+ */
+export function reconciliationRows(s: AdminSnapshot, month: string): ReconRow[] {
+  const family = (b: BillingAccount) => s.families.find((f) => f.id === b.familyId)?.guardianName ?? b.familyId;
+  const rows: ReconRow[] = [];
+  for (const b of s.billing) {
+    const inv = b.payments.filter((x) => x.month === month);
+    if (inv.length) {
+      rows.push({
+        b,
+        family: family(b),
+        expected: inv.filter((x) => x.status !== "refunded").reduce((n, x) => n + x.amountCents, 0),
+        paid: inv.filter((x) => x.status === "paid").reduce((n, x) => n + x.amountCents - (x.refundedCents ?? 0), 0),
+        invoice: [...new Set(inv.map((x) => INVOICE_LABEL[x.status] ?? x.status))].join(", "),
+      });
+    } else if (DUE_STATUSES.has(b.status) && b.nextChargeOn?.slice(0, 7) === month && b.monthlyCents > 0) {
+      rows.push({ b, family: family(b), expected: b.monthlyCents, paid: 0, invoice: "Due, no invoice yet" });
+    }
+  }
+  return rows.sort((x, y) => x.paid - x.expected - (y.paid - y.expected));
+}
+
 export const reconciliationTable: TableDef<ReconRow> = {
   key: "reconciliation",
   title: "Reconciliation",
-  rows: (s, p) => {
-    const month = p.month ?? s.anchor.slice(0, 7);
-    return s.billing
-      .filter((b) => b.monthlyCents > 0)
-      .map((b) => ({
-        b,
-        family: s.families.find((f) => f.id === b.familyId)?.guardianName ?? b.familyId,
-        expected: b.monthlyCents,
-        paid: b.payments.filter((x) => x.month === month && x.status === "paid").reduce((sum, x) => sum + x.amountCents - (x.refundedCents ?? 0), 0),
-      }));
-  },
+  rows: (s, p) => reconciliationRows(s, p.month ?? s.anchor.slice(0, 7)),
   id: (x) => x.b.id,
   search: (x) => haystack(x.family),
   filters: [{ key: "gap", label: "Difference", options: [{ value: "1", label: "Only differences" }], test: (x) => x.expected !== x.paid }],
@@ -183,9 +211,11 @@ export const reconciliationTable: TableDef<ReconRow> = {
     { key: "expected", label: "Expected (USD)", value: (x) => cents(x.expected), numeric: true },
     { key: "paid", label: "Paid (USD)", value: (x) => cents(x.paid), numeric: true },
     { key: "difference", label: "Difference (USD)", value: (x) => cents(x.paid - x.expected), sortable: true, numeric: true },
+    { key: "invoice", label: "Invoice status", value: (x) => x.invoice },
     { key: "status", label: "Family status", value: (x) => x.b.status.replace(/_/g, " ") },
   ],
-  defaultSort: { key: "family", dir: "asc" },
+  // Most owed first (live): the most negative difference at the top.
+  defaultSort: { key: "difference", dir: "asc" },
 };
 
 export type NotSetUpRow = { b: BillingAccount; family: string; email: string; sent: string | null };

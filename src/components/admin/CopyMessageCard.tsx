@@ -15,7 +15,7 @@ import { ActionForm } from "./ActionForm";
 
 export type MessageOption = { kind: string; label: string; text: string; href: string | null };
 
-export function CopyMessageCard({ options, initial, familyId, preview }: { options: MessageOption[]; initial: string; familyId: string; preview: boolean }) {
+export function CopyMessageCard({ options, initial, familyId, preview, warning = null }: { options: MessageOption[]; initial: string; familyId: string; preview: boolean; warning?: string | null }) {
   const [kind, setKind] = useState(initial);
   const id = useId();
   const current = options.find((o) => o.kind === kind) ?? options[0];
@@ -34,6 +34,11 @@ export function CopyMessageCard({ options, initial, familyId, preview }: { optio
       <pre id={`${id}-text`} className="max-h-80 overflow-y-auto rounded-input bg-surface-2 p-3 font-sans text-ui whitespace-pre-wrap text-ink">
         {current.text}
       </pre>
+      {warning ? (
+        <p role="note" className="rounded-input bg-warning-tint px-3 py-2 text-ui text-warning">
+          {warning}
+        </p>
+      ) : null}
       {preview ? <p className="text-ui-xs text-ink-muted">Preview: the live adapter puts the family&rsquo;s own secure payment link in place of the bracketed text.</p> : null}
       <div className="flex flex-wrap items-center gap-2">
         <CopyButton value={current.text} label="message" />

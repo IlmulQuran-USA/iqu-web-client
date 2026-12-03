@@ -5,7 +5,7 @@ import type { RegistrationStatus } from "../../data/contracts/registrations.ts";
 import type { Role } from "../auth/session.ts";
 import type { FamilyOpBody } from "../../data/contracts/family.ts";
 import { applyFamilyOp, FAMILY_OPS, type FamilyOp } from "../family/ops.ts";
-import { COUPON_PATTERN } from "./coupons.ts";
+import { COUPON_PATTERN, couponCourseLabel as courseLabelForKey } from "./coupons.ts";
 
 /*
  * Every admin action as data (portal Batch 2). One shape for the mock (the
@@ -132,6 +132,8 @@ export function billingAdminGate(roles: Role[]): string | null {
 
 const MAX_AGREED_CENTS = 500_000;
 const RUNNING: BillingStatus[] = ["link_sent", "free_month", "waiting_first_charge", "active", "past_due", "unpaid", "paused", "review", "bank_verification"];
+/** Live IQU_Billing_Stop::STOPPABLE: the statuses Stop billing (and Remove one student) work in. */
+const STOPPABLE: BillingStatus[] = ["free_month", "waiting_first_charge", "active", "past_due", "unpaid", "paused", "review", "bank_verification"];
 
 /* ── Helpers ─────────────────────────────────────────────────────────── */
 
@@ -152,6 +154,67 @@ const monthText = (ym: string) => `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", 
 const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 /** True while a family's billing runs (archive and delete wait for it to stop). */
 export const billingRuns = (b: BillingAccount | undefined) => Boolean(b && RUNNING.includes(b.status));
+/**
+ * A Stripe subscription exists (the card step is done): every status after "link sent" (live billing_running: a
+ * stripe_subscription_id is set). Before that, a price change is allowed; the live adapter closes the family's open
+ * Checkout page first and prices the account again (live IQU_Billing_Service::change_amount).
+ */
+export const subscribed = (b: BillingAccount | undefined) => Boolean(b && b.status !== "not_sent" && b.status !== "link_sent");
+
+/* ── Price guards (live 3.7.11: one discount at a time; nothing changes once Stripe bills) ─────────────────── */
+
+const STRIPE_LOCK = (what: string) => `Monthly billing is already running in Stripe, so the ${what} cannot be changed here.`;
+
+/**
+ * Why this price action is refused on this record, or null when it is allowed: the live plugin's own rules and words
+ * (class-iqu-admin.php handle_set_existing_student / change_course / set_agreed_fee / apply_coupon / remove_coupon).
+ * validateOp and the student page's disabled buttons both read it.
+ */
+export function priceGuard(s: AdminSnapshot, r: RegistrationRecord, action: "existing" | "course" | "agreedFee" | "clearFee" | "couponApply" | "couponRemove"): string | null {
+  const b = billingOf(s, r.familyId);
+  switch (action) {
+    case "existing":
+      if (r.program !== "monthly" || r.createdVia !== "public") return "Only an enrollment from the website can be marked as an existing student.";
+      return b ? "Billing is already set up for this student, so this can no longer be changed." : null;
+    case "course":
+      return r.courseId && subscribed(b) ? STRIPE_LOCK("course") : null;
+    case "agreedFee":
+      if (subscribed(b)) return STRIPE_LOCK("fee");
+      return r.couponCode ? "An agreed fee cannot be set while a coupon is applied. Remove the coupon first." : null;
+    case "clearFee":
+      return subscribed(b) ? STRIPE_LOCK("fee") : null;
+    case "couponApply":
+      if (subscribed(b)) return STRIPE_LOCK("coupon");
+      if (r.agreedFeeCents !== null) return "A coupon cannot be applied while an agreed fee is set. Clear the agreed fee first.";
+      return r.couponCode ? "Remove the current coupon first." : null;
+    case "couponRemove":
+      return subscribed(b) ? STRIPE_LOCK("coupon") : null;
+  }
+}
+
+/** Change course with a coupon on the record: the coupon must fit the new course (live course_coupon). */
+function courseCouponError(s: AdminSnapshot, r: RegistrationRecord, courseId: CourseId): string | null {
+  if (!r.couponCode || r.agreedFeeCents !== null) return null;
+  const c = s.coupons.find((x) => x.code === r.couponCode);
+  if (!c) return "The coupon on this record no longer exists. Remove the coupon first.";
+  if (c.courseKey === "ALL" || c.courseKey === courseById(courseId).priceKey) return null;
+  return `This coupon is for ${courseLabelForKey(c.courseKey)} only. Remove the coupon first.`;
+}
+
+/**
+ * Remove one student from a family's billing (live IQU_Billing_Stop::removable, 3.7.7 Part AI): only while a Stripe
+ * subscription bills two or more students; the last paid student stops billing for the whole family (Stop billing).
+ */
+export function removeGuard(b: BillingAccount | undefined): string | null {
+  if (!b || !subscribed(b) || !STOPPABLE.includes(b.status)) return "Removing one student works only while monthly billing runs in Stripe. Before that, change the student's record instead.";
+  return b.lines.length < 2 ? "This is the only student on the family's billing. Use Stop billing instead." : null;
+}
+
+/** True when this student is the last one the family pays for: removing them stops billing for the whole family. */
+export const lastPaidLine = (b: BillingAccount, studentId: string) => {
+  const paid = b.lines.filter((l) => l.monthlyCents > 0);
+  return paid.length === 1 && paid[0].studentId === studentId;
+};
 
 function reasonError(reason: string | undefined): string | null {
   const r = (reason ?? "").trim();
@@ -182,7 +245,11 @@ export function validateOp(op: OpBody, s: AdminSnapshot, actor: Actor): string |
 
   switch (op.k) {
     case "reg.status":
-      return ["pending", "card_pending", "pending_review", "enrolled", "paid", "contacted", "confirmed", "cancelled", "expired"].includes(op.status) ? null : "Choose a status.";
+      if (!["pending", "card_pending", "pending_review", "enrolled", "paid", "contacted", "confirmed", "cancelled", "expired"].includes(op.status)) return "Choose a status.";
+      // Live status_allowed_for: only a website enrollment has a card step to wait for.
+      return op.status === "card_pending" && r!.createdVia !== "public" && r!.status !== "card_pending" ? "Card pending is only for enrollments from the website: this student was added by the team or imported." : null;
+    case "reg.existing":
+      return priceGuard(s, r!, "existing");
     case "reg.note":
       return op.note.length > 2000 ? "Keep the note under 2,000 characters." : null;
     case "reg.resolve": {
@@ -197,9 +264,11 @@ export function validateOp(op: OpBody, s: AdminSnapshot, actor: Actor): string |
       } catch (e) {
         return (e as Error).message;
       }
-      return billingRuns(billingOf(s, r!.familyId)) && r!.courseId ? "Billing is running: stop billing before changing the course." : null;
+      return priceGuard(s, r!, "course") ?? courseCouponError(s, r!, op.courseId);
     case "reg.agreedFee": {
-      if (op.cents === null) return null; // clearing the agreed fee
+      if (op.cents === null) return priceGuard(s, r!, "clearFee"); // clearing the agreed fee
+      const locked = priceGuard(s, r!, "agreedFee");
+      if (locked) return locked;
       if (!Number.isInteger(op.cents) || op.cents < 0 || op.cents > MAX_AGREED_CENTS) return "Enter the agreed monthly fee in dollars, at most $5,000.";
       const full = fullFeeCents(r!);
       if ((full === null || op.cents < full) && !op.fund) return "A reduced fee needs a fund: Zakat or Special.";
@@ -209,7 +278,9 @@ export function validateOp(op: OpBody, s: AdminSnapshot, actor: Actor): string |
       if (r!.agreedFeeCents === null && !r!.couponCode) return "Only a reduced fee or a scholarship has a fund.";
       return op.fund === r!.agreedFeeFund ? "This is already the fund." : null;
     case "reg.coupon": {
-      if (op.code === null) return r!.couponCode ? null : "No coupon to remove.";
+      if (op.code === null) return r!.couponCode ? priceGuard(s, r!, "couponRemove") : "No coupon to remove.";
+      const locked = priceGuard(s, r!, "couponApply");
+      if (locked) return locked;
       const c = s.coupons.find((x) => x.code === op.code);
       if (!c) return "That code is not a coupon.";
       if (c.status !== "active") return "That coupon is disabled.";
@@ -252,6 +323,7 @@ export function validateOp(op: OpBody, s: AdminSnapshot, actor: Actor): string |
       if (op.action === "resume" && !["ending", "paused", "canceled"].includes(b.status)) return "Billing is not stopped.";
       if ((op.action === "stop" || op.action === "cancel") && !billingRuns(b)) return "Billing is not running.";
       if ((op.action === "remove" || op.action === "end_scholarship") && !b.lines.some((l) => l.studentId === op.studentId)) return "Choose a student on this family's billing.";
+      if (op.action === "remove") return removeGuard(b);
       if (op.action === "end_scholarship" && !b.lines.some((l) => l.studentId === op.studentId && l.help)) return "This student has no scholarship or reduced fee.";
       return null;
     }
@@ -550,8 +622,12 @@ function applyAdminOp(s: AdminSnapshot, op: OpBody & { id: string; at: string; a
         for (const x of s.registrations) if (x.familyId === op.familyId && x.program === "monthly") x.status = "cancelled";
       }
       if (op.action === "remove") {
-        b.lines = b.lines.filter((l) => l.studentId !== op.studentId);
-        recomputeFamily(b);
+        // Live remove_student: the last student the family pays for is Stop billing for the whole family.
+        if (lastPaidLine(b, op.studentId!)) b.status = "ending";
+        else {
+          b.lines = b.lines.filter((l) => l.studentId !== op.studentId);
+          recomputeFamily(b);
+        }
       }
       if (op.action === "end_scholarship") {
         const line = b.lines.find((l) => l.studentId === op.studentId)!;

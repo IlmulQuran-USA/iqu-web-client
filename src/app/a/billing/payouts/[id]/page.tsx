@@ -4,6 +4,7 @@ import { adminContext, AdminShell, adminMeta } from "@/components/admin/AdminPag
 import { day, money } from "@/components/admin/format";
 import { Facts, PageHeader, Panel } from "@/components/admin/Panel";
 import { StatusChip } from "@/components/admin/StatusChip";
+import { notInIqu } from "@/data/contracts/admin";
 import { toCsv } from "@/lib/admin/export";
 
 /*
@@ -28,7 +29,7 @@ export default async function PayoutPage({ params }: { params: Promise<{ id: str
   const net = gross - refunds - fees;
   const csv = toCsv(
     ["Family", "Students", "Type", "Gross (USD)", "Stripe fee (USD)", "Refunds (USD)", "Net (USD)"],
-    p.lines.map((l) => [l.family ?? "", l.students, l.type, (l.grossCents / 100).toFixed(2), (l.feeCents / 100).toFixed(2), (l.refundCents / 100).toFixed(2), ((l.grossCents - l.feeCents - l.refundCents) / 100).toFixed(2)]),
+    p.lines.map((l) => [l.family ?? (notInIqu(l) ? `Not in IQU (${l.customer})` : ""), l.students, l.type, (l.grossCents / 100).toFixed(2), (l.feeCents / 100).toFixed(2), (l.refundCents / 100).toFixed(2), ((l.grossCents - l.feeCents - l.refundCents) / 100).toFixed(2)]),
   );
   const ok = (b: boolean) => <StatusChip status={b ? "success" : "failed"} tone={b ? "success" : "danger"} label={b ? "Matches" : "Does not match"} />;
 
@@ -85,7 +86,16 @@ export default async function PayoutPage({ params }: { params: Promise<{ id: str
           <tbody>
             {p.lines.map((l, i) => (
               <tr key={i} className="border-t border-rule">
-                <td className="px-3 py-2">{l.family ?? "—"}</td>
+                <td className="px-3 py-2">
+                  {notInIqu(l) ? (
+                    <span className="flex flex-wrap items-center gap-2">
+                      <StatusChip status="not_in_iqu" tone="warning" label="Not in IQU" />
+                      <code className="font-mono text-ui-xs text-ink-body">{l.customer}</code>
+                    </span>
+                  ) : (
+                    (l.family ?? "—")
+                  )}
+                </td>
                 <td className="px-3 py-2">{l.students || "—"}</td>
                 <td className="px-3 py-2">{l.type}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{money(l.grossCents)}</td>

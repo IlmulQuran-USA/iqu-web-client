@@ -250,6 +250,8 @@ export function buildAdmin(d: Dataset, now: Date): AdminSnapshot {
         return { family: fam?.guardianName ?? null, students: b.lines.map((l) => studentById.get(l.studentId)?.firstName ?? "").join(", "), type: "tuition", grossCents: p.amountCents, feeCents: fee, refundCents: 0 } as Payout["lines"][number];
       });
     if (k === 1) lines.push({ family: null, students: "", type: "refund", grossCents: 0, feeCents: 0, refundCents: 3500 });
+    // A payment from a Stripe customer with no IQU family (live: the "Not in IQU" chip). Sample id.
+    if (k === 2) lines.push({ family: null, customer: "cus_sample_outside", students: "", type: "other", grossCents: 5000, feeCents: 175, refundCents: 0 });
     const amount = lines.reduce((s, l) => s + l.grossCents - l.feeCents - l.refundCents, 0);
     return { id: `po_sample_${String(k + 1).padStart(3, "0")}`, arrival, amountCents: amount, status: k === 0 ? "in_transit" : "paid", bank: "Chase ending 1234", lines };
   });

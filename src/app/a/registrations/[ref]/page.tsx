@@ -8,7 +8,7 @@ import { AutoSubmitSelect } from "@/components/admin/AutoSubmitSelect";
 import { day, money, month, when } from "@/components/admin/format";
 import { Facts, Panel } from "@/components/admin/Panel";
 import { StatusChip } from "@/components/admin/StatusChip";
-import { billingOf, billingRuns, fullFeeCents, nextMonth, STOP_REASONS } from "@/lib/admin/ops";
+import { billingOf, billingRuns, fullFeeCents, nextMonth, priceGuard, STOP_REASONS } from "@/lib/admin/ops";
 import { ACTION_LABEL, STATUS_LABEL } from "@/lib/admin/tables";
 
 /*
@@ -46,6 +46,10 @@ export default async function RegistrationPage({ params }: { params: Promise<{ r
   const resolved = r.reviewReasons.filter((x) => x.resolvedAt);
   const isMonthly = r.program === "monthly";
   const runs = billingRuns(b);
+  // The live price rules (one discount at a time; nothing changes once Stripe bills), as validateOp checks them.
+  const guard = (action: Parameters<typeof priceGuard>[2]) => priceGuard(s, r, action) ?? undefined;
+  // Card pending is a website enrollment's card step: not offered for a row the team added or imported (live rule).
+  const statusOptions = STATUS_OPTIONS.filter((o) => o.value !== "card_pending" || r.createdVia === "public" || r.status === "card_pending");
   const name = `${r.firstName} ${r.lastName}`;
   const line = b?.lines.find((l) => l.studentId === r.studentId && r.studentId);
   const coupons = s.coupons.filter((c) => c.status === "active" && c.expiresOn >= s.anchor && (c.maxUses === 0 || c.used < c.maxUses) && (c.courseKey === "ALL" || (r.courseId && courseById(r.courseId).priceKey === c.courseKey)));
@@ -146,7 +150,7 @@ export default async function RegistrationPage({ params }: { params: Promise<{ r
                 />
 
                 <div className="flex flex-wrap gap-2">
-                  <ActionDialog trigger={r.courseId ? "Change course" : "Set course"} title={r.courseId ? "Change course" : "Set course"} description="The price is worked out again from the published fees." disabledReason={runs && r.courseId ? "Billing is running: stop billing before changing the course." : undefined} hidden={{ k: "reg.course", ref, done: "Course saved." }} submit="Save course">
+                  <ActionDialog trigger={r.courseId ? "Change course" : "Set course"} title={r.courseId ? "Change course" : "Set course"} description="The price is worked out again from the published fees." disabledReason={guard("course")} hidden={{ k: "reg.course", ref, done: "Course saved." }} submit="Save course">
                     <div className="grid gap-3 sm:grid-cols-2">
                       <Field label="Course">
                         <select name="courseId" defaultValue={r.courseId ?? ""} className={inputClass}>
@@ -164,7 +168,7 @@ export default async function RegistrationPage({ params }: { params: Promise<{ r
                     <ReasonFields />
                   </ActionDialog>
 
-                  <ActionDialog trigger="Agreed fee" title="Agreed monthly fee" description={`The published fee is ${money(full)}. A reduced fee needs a fund. 0 means a full scholarship.`} hidden={{ k: "reg.agreedFee", ref, done: "Agreed fee saved." }} submit="Save agreed fee">
+                  <ActionDialog trigger="Agreed fee" title="Agreed monthly fee" description={`The published fee is ${money(full)}. A reduced fee needs a fund. 0 means a full scholarship.`} disabledReason={guard("agreedFee")} hidden={{ k: "reg.agreedFee", ref, done: "Agreed fee saved." }} submit="Save agreed fee">
                     <div className="grid gap-3 sm:grid-cols-2">
                       <Field label="Agreed fee (USD a month)">
                         <input name="amount" inputMode="decimal" defaultValue={r.agreedFeeCents !== null ? (r.agreedFeeCents / 100).toFixed(2) : ""} className={inputClass} />
@@ -192,7 +196,7 @@ export default async function RegistrationPage({ params }: { params: Promise<{ r
                         </Field>
                         <ReasonFields />
                       </ActionDialog>
-                      <ActionDialog trigger="Clear agreed fee" triggerVariant="ghost" title="Back to the published fee?" hidden={{ k: "reg.agreedFee", ref, clear: true, done: "Agreed fee cleared." }} submit="Clear agreed fee">
+                      <ActionDialog trigger="Clear agreed fee" triggerVariant="ghost" title="Back to the published fee?" disabledReason={guard("clearFee")} hidden={{ k: "reg.agreedFee", ref, clear: true, done: "Agreed fee cleared." }} submit="Clear agreed fee">
                         <ReasonFields />
                       </ActionDialog>
                       {line?.help && b ? (
@@ -204,11 +208,11 @@ export default async function RegistrationPage({ params }: { params: Promise<{ r
                   ) : null}
 
                   {r.couponCode ? (
-                    <ActionDialog trigger="Remove coupon" triggerVariant="ghost" title="Remove the coupon?" hidden={{ k: "reg.coupon", ref, remove: true, done: "Coupon removed." }} submit="Remove coupon">
+                    <ActionDialog trigger="Remove coupon" triggerVariant="ghost" title="Remove the coupon?" disabledReason={guard("couponRemove")} hidden={{ k: "reg.coupon", ref, remove: true, done: "Coupon removed." }} submit="Remove coupon">
                       <ReasonFields />
                     </ActionDialog>
                   ) : (
-                    <ActionDialog trigger="Apply coupon" title="Apply a coupon" description="Active coupons for this course." disabledReason={coupons.length ? undefined : "No active coupon fits this course."} hidden={{ k: "reg.coupon", ref, done: "Coupon applied." }} submit="Apply coupon">
+                    <ActionDialog trigger="Apply coupon" title="Apply a coupon" description="Active coupons for this course." disabledReason={guard("couponApply") ?? (coupons.length ? undefined : "No active coupon fits this course.")} hidden={{ k: "reg.coupon", ref, done: "Coupon applied." }} submit="Apply coupon">
                       <Field label="Coupon">
                         <select name="code" className={inputClass}>
                           {coupons.map((c) => (
@@ -235,7 +239,7 @@ export default async function RegistrationPage({ params }: { params: Promise<{ r
                     <ReasonFields />
                   </ActionDialog>
 
-                  <ActionDialog trigger={r.existingStudent ? "Not an existing student" : "Mark as existing student"} triggerVariant="ghost" title={r.existingStudent ? "Give the free first month back?" : "Mark as an existing student (no free month)?"} hidden={{ k: "reg.existing", ref, value: !r.existingStudent, done: "Saved." }} submit="Save">
+                  <ActionDialog trigger={r.existingStudent ? "Not an existing student" : "Mark as existing student"} triggerVariant="ghost" title={r.existingStudent ? "Give the free first month back?" : "Mark as an existing student (no free month)?"} disabledReason={guard("existing")} hidden={{ k: "reg.existing", ref, value: !r.existingStudent, done: "Saved." }} submit="Save">
                     <ReasonFields />
                   </ActionDialog>
 
@@ -386,7 +390,7 @@ export default async function RegistrationPage({ params }: { params: Promise<{ r
         <div className="space-y-6">
           <Panel title="Status and note">
             <div className="space-y-4">
-              <AutoSubmitSelect name="status" value={r.status} options={STATUS_OPTIONS} hidden={{ k: "reg.status", ref }} label="Status" />
+              <AutoSubmitSelect name="status" value={r.status} options={statusOptions} hidden={{ k: "reg.status", ref }} label="Status" />
               <ActionForm hidden={{ k: "reg.note", ref }} submit="Save note" done="Note saved.">
                 <Field label="Admin note">
                   <textarea name="note" rows={4} defaultValue={r.adminNote} className={inputClass} />

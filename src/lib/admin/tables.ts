@@ -12,7 +12,15 @@ import { billingOf, billingRuns, fullFeeCents } from "./ops.ts";
  */
 
 export type Params = Record<string, string | undefined>;
-export type Column<R> = { key: string; label: string; value: (r: R, s: AdminSnapshot) => string | number | null; sortable?: boolean; numeric?: boolean };
+export type Column<R> = {
+  key: string;
+  label: string;
+  value: (r: R, s: AdminSnapshot) => string | number | null;
+  sortable?: boolean;
+  numeric?: boolean;
+  /** "file": only in the export (CSV), never on screen. "screen": only on screen, never in the file. Default: both. */
+  only?: "file" | "screen";
+};
 export type Filter<R> = { key: string; label: string; options: { value: string; label: string }[]; test: (r: R, value: string, s: AdminSnapshot) => boolean };
 export type TableDef<R> = {
   key: string;
@@ -71,12 +79,13 @@ export function queryTable<R>(def: TableDef<R>, s: AdminSnapshot, p: Params, { p
 /** The export: the same query without paging, as header + rows of plain values. */
 export function exportRows<R>(def: TableDef<R>, s: AdminSnapshot, p: Params): { header: string[]; rows: (string | number | null)[][] } {
   const { rows } = queryTable(def, s, p, { paged: false });
-  return { header: def.columns.map((c) => c.label), rows: rows.map((r) => def.columns.map((c) => c.value(r, s))) };
+  const cols = def.columns.filter((c) => c.only !== "screen");
+  return { header: cols.map((c) => c.label), rows: rows.map((r) => cols.map((c) => c.value(r, s))) };
 }
 
 /* ── Enrollments ──────────────────────────────────────────────────────── */
 
-const PROGRAM_LABEL: Record<string, string> = { monthly: "Monthly", summer_l1: "Summer L1", summer_l2: "Summer L2", weekend_new: "Weekend (new)", weekend_existing: "Weekend (existing)" };
+export const PROGRAM_LABEL: Record<string, string> = { monthly: "Monthly", summer_l1: "Summer L1", summer_l2: "Summer L2", weekend_new: "Weekend (new)", weekend_existing: "Weekend (existing)" };
 export const STATUS_LABEL: Record<string, string> = {
   pending: "Pending",
   card_pending: "Card pending",
@@ -160,22 +169,58 @@ export const registrationsTable: TableDef<RegistrationRecord> = {
       test: (r, v, s) => r.createdAt >= new Date(new Date(s.now).getTime() - Number(v) * 86_400_000).toISOString(),
     },
   ],
+  /*
+   * On screen: the 15 working columns. In the file: the live Program list export's columns (class-iqu-admin.php
+   * handle_export_csv, 3.7.22; parity audit gap 23), in its order and with its names, wherever this record holds the
+   * value, then the new site's own (agreed fee and fund, fee preference, open review reasons). Live columns the record
+   * does not carry (Declaration Signed, Memorized, Device, WA Updates, Fee Pref (legacy), Enrollment Level, Guardian
+   * Contact, Guardian WhatsApp, WA Group, Transaction ID) are left out rather than exported empty.
+   */
   columns: [
-    { key: "ref", label: "Ref", value: (r) => r.reference, sortable: true },
-    { key: "student", label: "Student", value: (r) => name(r), sortable: true },
+    { key: "ref", label: "Ref", value: (r) => r.reference, sortable: true, only: "screen" },
+    { key: "student", label: "Student", value: (r) => name(r), sortable: true, only: "screen" },
+    { key: "id", label: "ID", value: (r) => r.reference, only: "file" },
+    { key: "formType", label: "Form Type", value: (r) => r.program, only: "file" },
+    { key: "first", label: "First Name", value: (r) => r.firstName, only: "file" },
+    { key: "last", label: "Last Name", value: (r) => r.lastName, only: "file" },
+    { key: "emailFile", label: "Email", value: (r) => r.email, only: "file" },
     { key: "age", label: "Age", value: (r) => r.age, sortable: true, numeric: true },
-    { key: "program", label: "Program", value: (r) => PROGRAM_LABEL[r.program] },
+    { key: "dob", label: "Date of Birth", value: (r) => r.dob ?? "", only: "file" },
+    { key: "origin", label: "Country Origin", value: (r) => r.countryOrigin ?? "", only: "file" },
+    { key: "residence", label: "Country Residence", value: (r) => r.countryRes, only: "file" },
+    { key: "quranLevel", label: "Quran Level", value: (r) => r.quranLevel ?? "", only: "file" },
+    { key: "program", label: "Program", value: (r) => PROGRAM_LABEL[r.program], only: "screen" },
     { key: "course", label: "Course", value: (r) => courseLabel(r) || (r.program === "monthly" ? "Course missing" : ""), sortable: true },
-    { key: "days", label: "Days/week", value: (r) => r.daysPerWeek, numeric: true },
-    { key: "schedule", label: "Schedule preference", value: (r) => (r.window ? `${r.preferredDays.map((d) => d.slice(0, 3)).join(" ")} ${r.window.from}–${r.window.to} (${r.window.zone})` : "") },
-    { key: "fee", label: "Monthly fee (USD)", value: (r) => cents(r.agreedFeeCents ?? fullFeeCents(r)), numeric: true },
+    { key: "days", label: "Days/Week", value: (r) => r.daysPerWeek, numeric: true },
+    { key: "rate", label: "Rate/Class (USD)", value: (r) => { const full = fullFeeCents(r); return full === null || !r.daysPerWeek ? "" : cents(Math.round(full / (r.daysPerWeek * 4))); }, numeric: true, only: "file" },
+    { key: "regular", label: "Regular Tuition (USD)", value: (r) => cents(fullFeeCents(r)), numeric: true, only: "file" },
+    { key: "coupon", label: "Coupon Code", value: (r) => r.couponCode ?? "", only: "file" },
+    { key: "discount", label: "Discount Amount (USD)", value: (r) => { const full = fullFeeCents(r); return full === null || r.agreedFeeCents === null ? "" : cents(Math.max(0, full - r.agreedFeeCents)); }, numeric: true, only: "file" },
+    { key: "special", label: "Special Discount", value: (r, s) => (s.ledger.some((l) => l.reference === r.reference && l.reason === "special_plan") ? "Yes" : "No"), only: "file" },
+    { key: "preferredDays", label: "Preferred Days", value: (r) => r.preferredDays.join(", "), only: "file" },
+    { key: "timeSlot", label: "Time Slot", value: (r) => (r.window ? `${r.window.from}–${r.window.to} (${r.window.zone})` : ""), only: "file" },
+    { key: "schedule", label: "Schedule preference", value: (r) => (r.window ? `${r.preferredDays.map((d) => d.slice(0, 3)).join(" ")} ${r.window.from}–${r.window.to} (${r.window.zone})` : ""), only: "screen" },
+    { key: "session", label: "Session Duration (min)", value: (r) => r.sessionMinutes ?? "", numeric: true, only: "file" },
+    { key: "languages", label: "Languages", value: (r) => r.languages.join(", "), only: "file" },
+    { key: "whatsappFile", label: "WhatsApp", value: (r) => r.whatsapp, only: "file" },
+    { key: "teacherPref", label: "Teacher Pref", value: (r) => r.teacherPref ?? "", only: "file" },
+    { key: "referral", label: "Referral", value: (r) => r.referral ?? "", only: "file" },
+    { key: "helpNote", label: "Free Request Note", value: (r) => r.helpRequest?.note ?? "", only: "file" },
+    { key: "guardian", label: "Guardian", value: (r) => r.guardianName ?? "", only: "file" },
+    { key: "admission", label: "Admission Fee", value: (r) => r.summer?.admission ?? "", only: "file" },
+    { key: "method", label: "Payment Method", value: (r) => r.summer?.method ?? "", only: "file" },
+    { key: "fee", label: "Monthly fee (USD)", value: (r) => cents(r.agreedFeeCents ?? fullFeeCents(r)), numeric: true, only: "screen" },
+    { key: "due", label: "Amount Due (USD)", value: (r) => (r.summer ? cents(r.summer.feeCents) : cents(r.agreedFeeCents ?? fullFeeCents(r))), numeric: true, only: "file" },
+    { key: "payStatus", label: "Payment Status", value: (r) => r.summer?.paymentStatus ?? "", only: "file" },
     { key: "help", label: "Fee preference", value: (r) => (r.agreedFeeCents === 0 ? "Full scholarship" : r.agreedFeeCents !== null ? `Agreed fee (${r.agreedFeeFund ?? "no fund"})` : r.helpRequest ? `Help asked: ${r.helpRequest.level === "full" ? "full" : `${r.helpRequest.level}%`}` : r.couponCode ? "Coupon" : "Standard") },
     { key: "status", label: "Status", value: (r) => STATUS_LABEL[r.status], sortable: true },
     { key: "review", label: "Open review reasons", value: (r) => openReasons(r).map((x) => x.reason).join(", ") },
-    { key: "email", label: "Email", value: (r) => r.email },
-    { key: "whatsapp", label: "WhatsApp", value: (r) => r.whatsapp },
-    { key: "created", label: "Created (UTC)", value: (r) => r.createdAt.slice(0, 16).replace("T", " "), sortable: true },
-    { key: "via", label: "Created via", value: (r) => r.createdVia },
+    { key: "email", label: "Email", value: (r) => r.email, only: "screen" },
+    { key: "whatsapp", label: "WhatsApp", value: (r) => r.whatsapp, only: "screen" },
+    { key: "created", label: "Registered At (UTC)", value: (r) => r.createdAt.slice(0, 16).replace("T", " "), sortable: true },
+    { key: "via", label: "Created Via", value: (r) => ({ public: "website", admin: "admin", import: "import" })[r.createdVia] },
+    { key: "agreed", label: "Agreed fee (USD)", value: (r) => cents(r.agreedFeeCents), numeric: true, only: "file" },
+    { key: "fund", label: "Fund", value: (r) => r.agreedFeeFund ?? "", only: "file" },
   ],
   defaultSort: { key: "created", dir: "desc" },
 };
@@ -263,6 +308,35 @@ export function couponState(c: Coupon, anchor: string): "active" | "used_up" | "
   if (c.maxUses > 0 && c.used >= c.maxUses) return "used_up";
   return "active";
 }
+export const DISCOUNT_KINDS = [
+  { key: "full", label: "Full scholarship" },
+  { key: "percent", label: "Percentage coupon" },
+  { key: "fixed", label: "Fixed amount coupon" },
+  { key: "admin", label: "Agreed reduction" },
+  { key: "special", label: "Special discount" },
+] as const;
+export type DiscountKind = (typeof DISCOUNT_KINDS)[number]["key"];
+
+/**
+ * Total discount given, all time, split five ways as the live Coupon List (IQU_Discount_Ledger::breakdown): from the
+ * same ledger rows as the Zakat and Special cards. A coupon row goes by its coupon's type; an agreed fee of $0 is a
+ * full scholarship, any other agreed or admin reduction is an agreed reduction; the special plan is its own row.
+ */
+export function discountBreakdown(s: AdminSnapshot): { total: number; rows: { key: DiscountKind; label: string; cents: number; students: number }[] } {
+  const byRef = new Map(s.registrations.map((r) => [r.reference, r]));
+  const kindOf = (l: AdminSnapshot["ledger"][number]): DiscountKind => {
+    const r = byRef.get(l.reference);
+    if (l.reason === "special_plan") return "special";
+    if (l.reason === "coupon") return s.coupons.find((c) => c.code === r?.couponCode)?.type === "fixed" ? "fixed" : "percent";
+    return r?.agreedFeeCents === 0 ? "full" : "admin";
+  };
+  const rows = DISCOUNT_KINDS.map((k) => {
+    const mine = s.ledger.filter((l) => kindOf(l) === k.key);
+    return { key: k.key, label: k.label, cents: mine.reduce((n, l) => n + l.amountCents, 0), students: new Set(mine.map((l) => l.reference)).size };
+  });
+  return { total: rows.reduce((n, r) => n + r.cents, 0), rows };
+}
+
 /** Discount given through a coupon: the ledger's coupon rows of the students who used it. */
 export function couponTotalCents(c: Coupon, s: AdminSnapshot): number {
   const refs = new Set(s.registrations.filter((r) => r.couponCode === c.code).map((r) => r.reference));

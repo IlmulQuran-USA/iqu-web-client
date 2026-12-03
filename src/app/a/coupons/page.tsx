@@ -3,12 +3,12 @@ import { ActionForm } from "@/components/admin/ActionForm";
 import { adminContext, AdminShell, adminMeta, flatParams, type SearchParams } from "@/components/admin/AdminPage";
 import { DataTable } from "@/components/admin/DataTable";
 import { day, money } from "@/components/admin/format";
-import { Kpis, PageHeader } from "@/components/admin/Panel";
+import { Kpis, PageHeader, Panel } from "@/components/admin/Panel";
 import { StatusChip } from "@/components/admin/StatusChip";
 import { ButtonLink } from "@/components/ui/Button";
 import { CopyButton } from "@/components/ui/CopyButton";
-import { COUPON_COURSES } from "@/lib/admin/coupons";
-import { couponState, couponsTable, couponTotalCents } from "@/lib/admin/tables";
+import { couponCourseLabel as courseLabel } from "@/lib/admin/coupons";
+import { couponState, couponsTable, couponTotalCents, discountBreakdown } from "@/lib/admin/tables";
 
 /*
  * /a/coupons (live plugin P15): cards, total discount given split by
@@ -27,9 +27,12 @@ export default async function CouponsPage({ searchParams }: SearchParams) {
   const params = await flatParams(searchParams);
   const ctx = await adminContext("/a/coupons");
   const s = ctx.snap;
-  const totals = COUPON_COURSES.map((c) => ({ ...c, cents: s.coupons.filter((x) => x.courseKey === c.key).reduce((n, x) => n + couponTotalCents(x, s), 0) }));
-  const all = totals.reduce((n, t) => n + t.cents, 0);
-  const courseLabel = (key: string) => COUPON_COURSES.find((c) => c.key === key)?.label ?? key;
+  // The live Coupon List cards (P15a) and its five-way Total Discount Given.
+  const discounts = discountBreakdown(s);
+  const special = discounts.rows.find((d) => d.key === "special")!;
+  const active = s.coupons.filter((c) => couponState(c, s.anchor) === "active").length;
+  const redeemed = s.coupons.reduce((n, c) => n + c.used, 0);
+  const capacity = s.coupons.length && s.coupons.every((c) => c.maxUses > 0) ? s.coupons.reduce((n, c) => n + c.maxUses, 0) : null;
 
   return (
     <AdminShell ctx={ctx} title="Coupons" current="/a/coupons">
@@ -44,12 +47,33 @@ export default async function CouponsPage({ searchParams }: SearchParams) {
       />
       <Kpis
         items={[
-          { label: "Coupons", value: s.coupons.length },
-          { label: "Active", value: s.coupons.filter((c) => couponState(c, s.anchor) === "active").length },
-          { label: "Times used", value: s.coupons.reduce((n, c) => n + c.used, 0) },
-          { label: "Total discount given", value: money(all), note: totals.filter((t) => t.cents).map((t) => `${t.label} ${money(t.cents)}`).join(" · ") || "None yet" },
+          { label: "Total coupons", value: s.coupons.length, note: `${s.coupons.length} created` },
+          { label: "Active", value: active, note: active ? "can be used now" : "None available: create a coupon" },
+          { label: "Special discount", value: special.students, note: "students on a special discount" },
+          { label: "Expired", value: s.coupons.filter((c) => couponState(c, s.anchor) === "expired").length, note: "end date has passed" },
+          { label: "Times redeemed", value: redeemed, note: capacity === null ? "across all coupons" : `${redeemed} of ${capacity} uses` },
         ]}
       />
+      <Panel title="Total discount given" className="mt-6" actions={<span className="font-display text-heading-md tabular-nums text-ink">{money(discounts.total)}</span>}>
+        <p className="mb-3 text-ui text-ink-muted">All time, from the Zakat and Special ledger.</p>
+        <ul className="space-y-3">
+          {discounts.rows.map((d) => {
+            const share = discounts.total ? Math.round((d.cents / discounts.total) * 100) : 0;
+            return (
+              <li key={d.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-ui sm:grid-cols-[12rem_minmax(0,1fr)_7rem_9rem]">
+                <span className="text-ink-body">{d.label}</span>
+                <span className="text-right tabular-nums text-ink sm:order-3">{money(d.cents)}</span>
+                <span role="img" aria-label={`${share}% of the total`} className="col-span-2 h-2 rounded-chip bg-surface sm:order-2 sm:col-span-1">
+                  <span className="block h-2 rounded-chip bg-ink-body" style={{ width: `${share}%` }} />
+                </span>
+                <span className="col-span-2 text-ui-xs text-ink-muted sm:order-4 sm:col-span-1">
+                  {share}% · {d.students} {d.students === 1 ? "student" : "students"}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </Panel>
       <div className="mt-6">
         <DataTable
           def={couponsTable}

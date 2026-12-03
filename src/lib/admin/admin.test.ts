@@ -8,7 +8,7 @@ import type { AdminSnapshot } from "../../data/contracts/admin.ts";
 import { parseCsv } from "../server/import/csv.ts";
 import { toCsv, toXlsx } from "./export.ts";
 import { dollarsToCents, opFromForm, reasonOf } from "./forms.ts";
-import { applyOp, BILLING_ADMIN_ONLY, MONEY_OPS, nextMonth, validateOp, type Actor, type Op, type OpBody } from "./ops.ts";
+import { applyOp, BILLING_ADMIN_ONLY, billingOf, MONEY_OPS, nextMonth, subscribed, validateOp, type Actor, type Op, type OpBody } from "./ops.ts";
 import { billingPill, billingTable, couponsTable, exportRows, queryTable, registrationsTable } from "./tables.ts";
 
 /* Portal Batch 2: the admin rules (owner, 27 Nov 2026) and the export/filter contract. */
@@ -81,7 +81,8 @@ test("every money action refuses an empty reason, for every admin", () => {
 
 test("a reduced fee needs a fund, and the agreed fee is logged in cents with its reason", () => {
   const s = fresh();
-  const r = s.registrations.find((x) => x.program === "monthly" && x.courseId && x.agreedFeeCents === null && !x.archived)!;
+  // Before Stripe bills and with no coupon: the live rules lock the fee otherwise (batch5.test.ts).
+  const r = s.registrations.find((x) => x.program === "monthly" && x.courseId && x.agreedFeeCents === null && !x.couponCode && !x.archived && !subscribed(billingOf(s, x.familyId)))!;
   assert.match(validateOp({ k: "reg.agreedFee", ref: r.reference, cents: 1000, fund: null, reason: "Help agreed with the family" }, s, ADMIN)!, /fund/);
   assert.match(validateOp({ k: "reg.agreedFee", ref: r.reference, cents: Number.NaN, fund: "zakat", reason: "Help agreed with the family" }, s, ADMIN)!, /agreed monthly fee/);
   assert.equal(run(s, { k: "reg.agreedFee", ref: r.reference, cents: 1000, fund: "zakat", reason: "Help agreed with the family" }, ADMIN), null);
@@ -132,7 +133,7 @@ test("archive waits for billing to stop; delete needs the typed name and is refu
 
 test("coupon codes follow the live format (six random characters) and the live limits", () => {
   const s = fresh();
-  for (const c of s.coupons) assert.match(c.code, /^[A-Z]{3}-\d{6}-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}-[0-9.]+$/);
+  for (const c of s.coupons) assert.match(c.code, /^[A-Z]{3}-\d{6}-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}-F?\d+$/);
   const good: OpBody = { k: "coupon.create", code: "QAD-261127-ABCDEF-20", occasion: "Test", description: "", courseKey: "qaidah", type: "percent", value: 20, maxUses: 10, expiresOn: "2027-01-31" };
   assert.equal(validateOp(good, s, ADMIN), null);
   assert.match(validateOp({ ...good, code: "QAD-261127-ABCD-20" }, s, ADMIN)!, /six/);

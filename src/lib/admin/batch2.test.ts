@@ -10,8 +10,8 @@ import { COUPON_PATTERN, couponCode, rand6 } from "./coupons.ts";
 import { opFromForm } from "./forms.ts";
 import { checkImport, importOp, IMPORT_KEEP_MS } from "./import.ts";
 import { collected, paymentKpis } from "./kpis.ts";
-import { paymentMessage, whatsappHref } from "./messages.ts";
-import { ageOn, applyOp, billingAdminGate, BILLING_ADMIN_ONLY, fullFeeCents, MONEY_OPS, validateOp, type Actor, type Op, type OpBody } from "./ops.ts";
+import { messageKindFor, paymentMessage, whatsappHref, whatsappWarning } from "./messages.ts";
+import { ageOn, applyOp, billingAdminGate, BILLING_ADMIN_ONLY, billingOf, fullFeeCents, MONEY_OPS, subscribed, validateOp, type Actor, type Op, type OpBody } from "./ops.ts";
 import { ACTION_LABEL, auditTable, donationsTable, exportRows, paymentsTable, queryTable, waitlistTable } from "./tables.ts";
 import { studentReportTable } from "./tables-more.ts";
 
@@ -73,7 +73,8 @@ test("a refund is logged with its amount in cents and its reason; partial refund
 test("every money action needs a reason, and every applied action writes one audit entry with who and when", () => {
   for (const k of MONEY_OPS) assert.ok(ACTION_LABEL[k], `${k} has a plain label`);
   const s = fresh();
-  const r = s.registrations.find((x) => x.program === "monthly" && x.courseId && x.familyId && x.agreedFeeCents === null && !x.couponCode && !x.archived)!;
+  // A record before the card step: once Stripe bills, the fee is locked (live rule; batch5.test.ts).
+  const r = s.registrations.find((x) => x.program === "monthly" && x.courseId && x.familyId && x.agreedFeeCents === null && !x.couponCode && !x.archived && !subscribed(billingOf(s, x.familyId)))!;
   const fam = s.billing.find((b) => b.familyId !== r.familyId && b.lines.length < 6 && b.status !== "canceled")!;
   const bodies: OpBody[] = [
     { k: "reg.agreedFee", ref: r.reference, cents: 5000, fund: "zakat", reason: "" },
@@ -130,7 +131,11 @@ test("coupon codes: the live format with six random characters, generated at sav
   assert.match(code, COUPON_PATTERN);
   assert.equal(code.split("-")[2].length, 6);
   assert.match(code, /^HFZ-261202-/);
-  assert.match(couponCode("ALL", "2026-12-02", "fixed", 1050, "ABCDEF"), /-10\.5$/);
+  // Live generate_code: a fixed discount is F + its dollars rounded ($12.50 → F13), and that code passes the pattern.
+  const fixed = couponCode("ALL", "2026-12-02", "fixed", 1250, "ABCDEF");
+  assert.equal(fixed, "ALL-261202-ABCDEF-F13");
+  assert.match(fixed, COUPON_PATTERN);
+  assert.doesNotMatch("ALL-261202-ABCDEF-12.5", COUPON_PATTERN);
   for (const c of fresh().coupons) assert.match(c.code, COUPON_PATTERN, c.code);
   // A blank code in the form is left for the server to make.
   const form = new FormData();
@@ -252,18 +257,55 @@ test("CSV import: confirm checks the same file again, imports the rows that pass
 
 /* ── Messages and money ───────────────────────────────────────────────── */
 
-test("payment-link messages: warm, USD, the 1st, and a funded child is a scholarship, never a $0 line", () => {
+test("WhatsApp messages are the live plugin's four kinds, and a funded child is a scholarship, never a $0 line", () => {
   const s = fresh();
   const b = s.billing.find((x) => x.familyId === "f-siddiqui")!;
   const students = s.students.filter((x) => x.familyId === "f-siddiqui");
-  const text = paymentMessage("new", { family: { guardianName: "Amina Siddiqui" }, billing: b, students, link: "[link]", firstCharge: "2027-01-01" });
-  assert.match(text, /^As-salamu alaykum Amina,/);
-  assert.match(text, /Maryam's classes are fully covered by a scholarship/);
-  assert.doesNotMatch(text, /\$0\b/);
-  assert.match(text, /First payment: 1 Jan 2027/);
-  assert.match(text, /charged on the 1st of each month/);
+  const msg = (kind: Parameters<typeof paymentMessage>[0], billing = b, zelleEnd: string | null = null) =>
+    paymentMessage(kind, { family: { guardianName: "Amina Siddiqui" }, billing, students, link: "[link]", firstCharge: "2027-01-01", zelleEnd });
+
+  const setup = msg("setup", { ...b, freeMonth: null, owedMonths: [] }, "2027-01-15");
+  assert.match(setup, /^Assalamu alaikum Amina,\n\nStarting this month, tuition for /);
+  assert.match(setup, /First payment: 1 Jan 2027 \(January tuition\)/);
+  assert.match(setup, /Nothing is charged before 1 Jan 2027\.\nFrom 15 Jan 2027, tuition can no longer be sent by Zelle\./);
+  assert.match(setup, /No child's place is ever affected by cost\./);
+  assert.match(setup, /Maryam's classes are fully covered by a scholarship/);
+  assert.doesNotMatch(setup, /\$0\b/);
+  assert.match(setup, /\n\nNeed help\? Contact us:\nEmail: .+\nWhatsApp: .+\nFacebook: .+\n\nJazakum Allahu khayran,\nIlm-Ul-Quran USA$/);
+  assert.doesNotMatch(msg("setup", { ...b, freeMonth: null, owedMonths: [] }), /Zelle/);
+
+  const free = msg("setup", { ...b, freeMonth: { from: "2026-12-01", to: "2026-12-31" } });
+  assert.match(free, /The first month of classes is free\./);
+  assert.match(free, /First month: free/);
+
+  // A month missed before the card is charged with the first payment (live first_payment).
+  const missed = msg("setup", { ...b, freeMonth: null, owedMonths: [{ month: "2026-12", amountCents: b.monthlyCents }] });
+  assert.match(missed, /First payment: 1 Jan 2027 — \$[\d,.]+ \(December and January tuition\)/);
+
+  const problem = msg("problem", { ...b, status: "past_due", nextChargeOn: "2027-02-01" });
+  assert.match(problem, /We will try again automatically\./);
+  assert.match(problem, /If it is still unpaid, it will be charged together with next month's tuition on 1 Feb 2027\./);
+  assert.doesNotMatch(msg("problem", { ...b, status: "paused" }), /still unpaid/);
+  assert.match(msg("stopped"), /has now stopped, and nothing more will be charged\./);
+  assert.match(msg("account"), /Here is your family's private billing page for /);
+
+  // All covered: never a dollar amount.
+  const allFunded = { ...b, monthlyCents: 0, lines: b.lines.map((l) => ({ ...l, monthlyCents: 0 })) };
+  assert.match(msg("account", allFunded), /Monthly tuition: covered by a scholarship/);
+  assert.doesNotMatch(msg("account", allFunded), /\$/);
+
+  // The kind follows the status only (live message_kind).
+  assert.equal(messageKindFor({ ...b, status: "link_sent" }), "setup");
+  assert.equal(messageKindFor({ ...b, status: "unpaid" }), "problem");
+  assert.equal(messageKindFor({ ...b, status: "canceled" }), "stopped");
+  assert.equal(messageKindFor({ ...b, status: "ending" }), "account");
+  assert.equal(messageKindFor({ ...b, status: "active", owedMonths: [{ month: "2026-10", amountCents: 100 }] }), "account");
+
   assert.match(whatsappHref("+1 (713) 555-0101", "Hi") ?? "", /^https:\/\/wa\.me\/17135550101\?text=Hi$/);
   assert.equal(whatsappHref("12", "Hi"), null);
+  assert.match(whatsappWarning("(713) 555-0101") ?? "", /no country code/);
+  assert.equal(whatsappWarning("+1 (713) 555-0101"), null);
+  assert.equal(whatsappWarning("+880 1711 000000"), null);
 });
 
 test("payment numbers stay in integer cents", () => {

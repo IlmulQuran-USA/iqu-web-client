@@ -6,15 +6,17 @@ import { Kpis, PageHeader } from "@/components/admin/Panel";
 import { StatusChip } from "@/components/admin/StatusChip";
 import { lastMonths, monthCards, monthOf } from "@/lib/admin/kpis";
 import { fullFeeCents } from "@/lib/admin/ops";
-import { BILLING_PILL, billingPill, billingTable, paymentsTable } from "@/lib/admin/tables";
-import { notSetUpTable, reconciliationTable } from "@/lib/admin/tables-more";
+import { BILLING_PILL, billingPill, paymentsTable } from "@/lib/admin/tables";
+import { billingReportTable, notSetUpTable, reconciliationTable } from "@/lib/admin/tables-more";
 import { cn } from "@/lib/cn";
 
 /*
- * /a/billing/reports (live plugin P10): six month cards (collected, billed,
- * outstanding, refunded, not set up, waived) and four datasets: students,
- * payments, reconciliation and not set up. Each is sortable with a totals
- * line, and its export runs on the server with the visible filters.
+ * /a/billing/reports (live plugin P10): month cards (collected, billed,
+ * outstanding, refunded, not set up, and waived only in a month that has
+ * one) and four datasets: students (without those who left), payments,
+ * reconciliation (with "Due, no invoice yet", most owed first) and not set
+ * up (any month). Import sits on the toolbar. Each dataset is sortable with
+ * a totals line, and its export runs on the server with the visible filters.
  */
 
 export const instant = false;
@@ -56,6 +58,9 @@ export default async function BillingReportsPage({ searchParams }: SearchParams)
         <button type="submit" className="inline-flex min-h-11 items-center rounded-button border border-ink-body px-4 text-ui font-medium text-ink hov:bg-ink/5">
           Show
         </button>
+        <Link href="/a/billing/import" className="ml-auto inline-flex min-h-11 items-center rounded-button px-3 text-ui text-ink underline-offset-4 hov:underline">
+          Import
+        </Link>
       </form>
       <Kpis
         items={[
@@ -64,7 +69,8 @@ export default async function BillingReportsPage({ searchParams }: SearchParams)
           { label: "Outstanding", value: money(c.outstanding), tone: c.outstanding ? "danger" : undefined },
           { label: "Refunded", value: money(c.refunded) },
           { label: "Not set up", value: money(c.notSetUp), note: "a month, links not used yet" },
-          { label: "Waived", value: money(c.waived) },
+          // Live: waived months get their own card only in a month that has one.
+          ...(c.waived ? [{ label: "Waived", value: money(c.waived), note: "not charged (waived)" }] : []),
         ]}
       />
 
@@ -87,7 +93,7 @@ export default async function BillingReportsPage({ searchParams }: SearchParams)
 
       {set === "students" ? (
         <>
-          <DataTable def={billingTable} snap={s} params={{ ...params, ...base }} basePath="/a/billing/reports" keep={["month", "set"]} show={["ref", "student", "course", "regular", "discount", "monthly", "billing"]} render={{ regular: (x) => money(fullFeeCents(x.r)), discount: (x) => (x.r.agreedFeeCents === null ? "—" : money(Math.max(0, (fullFeeCents(x.r) ?? 0) - x.r.agreedFeeCents))), monthly: (x) => (x.r.agreedFeeCents === 0 ? "Scholarship" : money(x.r.agreedFeeCents ?? fullFeeCents(x.r))), billing: (x) => <StatusChip status={billingPill(x)} label={BILLING_PILL[billingPill(x)]} /> }} />
+          <DataTable def={billingReportTable} snap={s} params={{ ...params, ...base }} basePath="/a/billing/reports" keep={["month", "set"]} show={["ref", "student", "course", "regular", "discount", "monthly", "billing"]} render={{ regular: (x) => money(fullFeeCents(x.r)), discount: (x) => (x.r.agreedFeeCents === null ? "—" : money(Math.max(0, (fullFeeCents(x.r) ?? 0) - x.r.agreedFeeCents))), monthly: (x) => (x.r.agreedFeeCents === 0 ? "Scholarship" : money(x.r.agreedFeeCents ?? fullFeeCents(x.r))), billing: (x) => <StatusChip status={billingPill(x)} label={BILLING_PILL[billingPill(x)]} /> }} />
           <p className="mt-2 text-ui text-ink">
             Total monthly: <strong className="tabular-nums">{money(s.registrations.filter((r) => r.program === "monthly" && !r.archived && !r.leftAt).reduce((n, r) => n + (r.agreedFeeCents ?? fullFeeCents(r) ?? 0), 0))}</strong>
           </p>
@@ -102,7 +108,10 @@ export default async function BillingReportsPage({ searchParams }: SearchParams)
         </>
       ) : null}
       {set === "reconciliation" ? (
-        <DataTable def={reconciliationTable} snap={s} params={{ ...params, ...base }} basePath="/a/billing/reports" keep={["month", "set"]} render={{ expected: (x) => money(x.expected), paid: (x) => money(x.paid), difference: (x) => <span className={x.paid - x.expected < 0 ? "text-danger" : undefined}>{money(x.paid - x.expected)}</span>, status: (x) => <StatusChip status={x.b.status} /> }} />
+        <>
+          <DataTable def={reconciliationTable} snap={s} params={{ ...params, ...base }} basePath="/a/billing/reports" keep={["month", "set"]} render={{ expected: (x) => money(x.expected), paid: (x) => money(x.paid), difference: (x) => <span className={x.paid - x.expected < 0 ? "text-danger" : undefined}>{money(x.paid - x.expected)}</span>, invoice: (x) => (x.invoice === "Due, no invoice yet" ? <StatusChip status="due" tone="warning" label={x.invoice} /> : x.invoice), status: (x) => <StatusChip status={x.b.status} /> }} />
+          <p className="mt-2 text-ui text-ink-muted">Expected is what was invoiced for {month(ym)} (refunded invoices left out), or the monthly amount when the charge is due that month but not invoiced yet. A negative difference is still owed. Most owed first.</p>
+        </>
       ) : null}
       {set === "not-set-up" ? <DataTable def={notSetUpTable} snap={s} params={{ ...params, ...base }} basePath="/a/billing/reports" keep={["month", "set"]} empty="Every family has set up billing." render={{ monthly: (x) => money(x.b.monthlyCents), sent: (x) => (x.sent ? day(x.sent) : "Not sent") }} /> : null}
     </AdminShell>
