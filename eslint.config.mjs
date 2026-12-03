@@ -18,6 +18,8 @@ const PORTAL_FILES = [
   "src/app/t/**",
   "src/app/login/**",
   "src/app/forgot-password/**",
+  "src/app/signup/**",
+  "src/app/reset-password/**",
   "src/app/actions/auth.ts",
   // The /enroll action writes through the interface on the dev preview; it reads nothing back onto a public page.
   "src/app/actions/enroll.ts",

@@ -32,7 +32,7 @@ import { portalAuth, portalEnabled, previewPassword, wpOrigin } from "@/lib/site
  *    development) means no cookie, and the banner uses the strictest model.
  *    Only the country code (or "CA-QC") is kept, never the IP.
  * 4. The portal guard (portal Batch 1, owner 27 Nov 2026): /login,
- *    /forgot-password, /a, /p, /s, /t and the old parent-dashboard preview
+ *    /forgot-password, /signup, /signup/verify, /reset-password, /a, /p, /s, /t and the old parent-dashboard preview
  *    answer 404 wherever the portal is closed (always on the public site until
  *    PORTAL_DATA=live); a stranger goes to /login, and a signed-in person who
  *    opens another role's area goes to their own home. Each page checks again

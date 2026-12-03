@@ -49,7 +49,7 @@ test("staging robots.txt: Disallow everything, no sitemap; every response also s
 test("production robots.txt: allow, keep the tools, the API and the portal out, point at the sitemap on the real domain", () => {
   const r = robotsRules(true, siteUrl(undefined, "production").origin);
   assert.deepEqual(r.rules, [
-    { userAgent: "*", allow: "/", disallow: ["/api/", "/dev/", "/preview/", "/login", "/forgot-password", "/a/", "/p/", "/s/", "/t/"] },
+    { userAgent: "*", allow: "/", disallow: ["/api/", "/dev/", "/preview/", "/login", "/forgot-password", "/signup", "/reset-password", "/a/", "/p/", "/s/", "/t/"] },
   ]);
   assert.equal(r.sitemap, `${PROD}/sitemap.xml`);
 });

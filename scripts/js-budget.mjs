@@ -44,6 +44,8 @@ const PRIVATE = [
   /^\/[apst](\/|$)/,
   /^\/login$/,
   /^\/forgot-password$/,
+  /^\/signup(\/verify)?$/,
+  /^\/reset-password$/,
 ];
 
 /*
@@ -68,6 +70,9 @@ const LAST_MONTH = (() => {
 const PORTAL_PAGES = [
   { path: "/login", account: null, budget: PORTAL_KB },
   { path: "/forgot-password", account: null, budget: PORTAL_KB },
+  { path: "/signup", account: null, budget: PORTAL_KB },
+  { path: "/signup/verify?email=family%40example.com", account: null, budget: PORTAL_KB },
+  { path: "/reset-password", account: null, budget: PORTAL_KB },
   // The family portal (Batch 3): every parent route, signed in as parent@. Detail pages use last month's report and receipt.
   ...[
     "/p/overview", "/p/children/s-yusuf", "/p/children/s-maryam", "/p/attendance", "/p/billing", "/p/billing?state=past_due",

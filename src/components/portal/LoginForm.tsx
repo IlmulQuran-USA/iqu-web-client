@@ -170,6 +170,22 @@ export function LoginForm({ next, notice }: { next: string; notice: "signed-out"
       <Button type="submit" variant="primary" fullWidth loading={pending} loadingLabel="Signing in">
         Sign in
       </Button>
+
+      {/* W-AUTH-01.6 (parity audit, 3 Dec 2026): sign-up is for families already enrolled (spec §7D.2); a new family enrolls first. */}
+      <div className="space-y-1 border-t border-rule pt-5 text-body text-ink-body">
+        <p className="flex flex-wrap items-center gap-x-1.5">
+          Enrolled, but no account yet?
+          <Link href="/signup" className="inline-flex min-h-11 items-center font-medium text-link underline underline-offset-2">
+            Create an account
+          </Link>
+        </p>
+        <p className="flex flex-wrap items-center gap-x-1.5">
+          New family?
+          <Link href="/enroll" className="inline-flex min-h-11 items-center font-medium text-link underline underline-offset-2">
+            Enroll a student
+          </Link>
+        </p>
+      </div>
     </form>
   );
 }

@@ -72,7 +72,7 @@ test("the portal is mock on staging by default, never mock on the public site, a
 });
 
 test("which paths the portal guard covers", () => {
-  for (const p of ["/login", "/forgot-password", "/a", "/a/live", "/p/overview", "/s/overview", "/t/today", "/preview/parent-dashboard", "/preview/parent-dashboard/all"]) {
+  for (const p of ["/login", "/forgot-password", "/signup", "/signup/verify", "/reset-password", "/a", "/a/live", "/p/overview", "/s/overview", "/t/today", "/preview/parent-dashboard", "/preview/parent-dashboard/all"]) {
     assert.equal(isPortalPath(p), true, p);
   }
   for (const p of ["/", "/about", "/programs/summer-ilm-camp", "/scholarship", "/teach", "/preview/sample-report", "/enroll", "/admin"]) {

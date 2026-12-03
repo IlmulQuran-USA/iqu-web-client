@@ -6,7 +6,8 @@ import type { Role, Session } from "./session.ts";
  * home"). Pure, so the proxy, the pages and the tests share it.
  *
  *   portal closed (portalEnabled false)  every portal path → 404
- *   /login, /forgot-password             signed in → the role's home
+ *   /login, /forgot-password, /signup,   signed in → the role's home
+ *   /signup/verify, /reset-password
  *   /a /p /s /t (and below)              signed out → /login?next=…;
  *                                        another role's area → own home
  */
@@ -20,7 +21,7 @@ export const AREA_ROLE: Record<Area, Role> = { a: "admin", p: "parent", s: "stud
 export const AREA_HOME: Record<Area, string> = { a: "/a/live", p: "/p/overview", s: "/s/overview", t: "/t/today" };
 
 /** The sign-in pages. */
-export const AUTH_PATHS = ["/login", "/forgot-password"] as const;
+export const AUTH_PATHS = ["/login", "/forgot-password", "/signup", "/signup/verify", "/reset-password"] as const;
 
 /** The old parent-dashboard preview, retired (owner answer 10): where the portal is open it redirects to /p/overview; elsewhere it is a 404. */
 const GUARDED_PREVIEW = /^\/preview\/parent-dashboard(\/|$)/;

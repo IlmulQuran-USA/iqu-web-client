@@ -8,7 +8,7 @@
  * URL path. Web Crypto only: the same code runs in tests and on the server.
  */
 
-export type LinkPurpose = "week-confirm" | "billing";
+export type LinkPurpose = "week-confirm" | "billing" | "password-reset";
 
 export type LinkClaims = { f: string; p: LinkPurpose; w?: string; exp: number };
 
@@ -71,6 +71,13 @@ export async function verifyLink(token: string | undefined | null, purpose: Link
 /** The Friday link for one family and week, valid 14 days. */
 export function confirmLinkClaims(familyId: string, week: string, nowMs: number = Date.now()): LinkClaims {
   return { f: familyId, p: "week-confirm", w: week, exp: Math.floor(nowMs / 1000) + CONFIRM_LINK_DAYS * 86_400 };
+}
+
+/** A password-reset link lasts one hour (spec §7D.2 Reset; the account id in `f`). With Clerk, Clerk issues its own. */
+export const RESET_LINK_MINUTES = 60;
+
+export function resetLinkClaims(accountId: string, nowMs: number = Date.now()): LinkClaims {
+  return { f: accountId, p: "password-reset", exp: Math.floor(nowMs / 1000) + RESET_LINK_MINUTES * 60 };
 }
 
 /** The server secret for family links: IQU_HASH_SECRET when set (live), else the preview password (dev). */

@@ -28,18 +28,20 @@ export function AuthLayout({ children, tag }: { children: ReactNode; tag?: React
 
       <div aria-hidden="true" className="hidden items-center justify-center bg-surface-2 p-12 lg:flex">
         <div className="relative w-full max-w-drawer" style={{ aspectRatio: g.aspectRatio }}>
+          {/* Fill, then edge, then words: the mission line paints above the edge (detector text-occlusion, 3 Dec 2026). */}
           <div
-            className="absolute inset-0 flex flex-col items-center justify-center bg-surface px-[14%] pt-[22%] text-center"
+            className="absolute inset-0 bg-surface"
             style={{ maskImage: archMask(ratio), WebkitMaskImage: archMask(ratio), maskSize: "100% 100%", WebkitMaskSize: "100% 100%" }}
-          >
+          />
+          <svg viewBox={g.viewBox} preserveAspectRatio="none" className="pointer-events-none absolute inset-0 size-full overflow-visible">
+            <path d={g.edge} fill="none" stroke="var(--accent)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center px-[14%] pt-[22%] text-center">
             <p className="eyebrow">{site.missionLine.label.replace(/:$/, "")}</p>
             <p className="mt-4 font-display text-heading-lg font-medium text-balance text-ink">
               {site.missionLine.text.charAt(0).toUpperCase() + site.missionLine.text.slice(1)}
             </p>
           </div>
-          <svg viewBox={g.viewBox} preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
-            <path d={g.edge} fill="none" stroke="var(--accent)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-          </svg>
         </div>
       </div>
     </div>
