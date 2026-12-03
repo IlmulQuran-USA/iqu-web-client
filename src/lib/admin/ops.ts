@@ -133,6 +133,9 @@ export function billingAdminGate(roles: Role[]): string | null {
 const MAX_AGREED_CENTS = 500_000;
 const RUNNING: BillingStatus[] = ["link_sent", "free_month", "waiting_first_charge", "active", "past_due", "unpaid", "paused", "review", "bank_verification"];
 /** Live IQU_Billing_Stop::STOPPABLE: the statuses Stop billing (and Remove one student) work in. */
+/** The most students one family billing record can carry (live MAX_KIDS; owner, 3 Dec 2026). */
+export const MAX_KIDS = 6;
+
 const STOPPABLE: BillingStatus[] = ["free_month", "waiting_first_charge", "active", "past_due", "unpaid", "paused", "review", "bank_verification"];
 
 /* ── Helpers ─────────────────────────────────────────────────────────── */
@@ -292,7 +295,8 @@ export function validateOp(op: OpBody, s: AdminSnapshot, actor: Actor): string |
     case "reg.family": {
       const b = billingOf(s, op.familyId);
       if (!b) return "Choose a family that has billing.";
-      if (b.lines.length >= 6) return "A family can have at most 6 children on one billing account.";
+      // Live MAX_KIDS = 6 (IQU_Billing_Family), kept by the owner on 3 Dec 2026.
+      if (b.lines.length >= MAX_KIDS) return `This family already has ${MAX_KIDS} students on billing, the most one billing record can have.`;
       if (b.lines.some((l) => l.studentId === r!.studentId && r!.studentId)) return "This student is already on that family's billing.";
       return r!.courseId ? null : "Set the course first.";
     }
@@ -432,8 +436,13 @@ export function validateOp(op: OpBody, s: AdminSnapshot, actor: Actor): string |
         if (k in op.patch && (!Number.isInteger(op.patch[k]) || (op.patch[k] as number) < 0 || (op.patch[k] as number) > 100_000)) return "Enter a Summer fee in dollars, at most $1,000.";
       }
       if (t && (!Number.isInteger(t.noShowAlertMinutes) || t.noShowAlertMinutes < 1 || t.noShowAlertMinutes > 60)) return "The no-show alert is 1 to 60 minutes after the start.";
+      // Zelle end date (live iqu_billing_zelle_end_date; editable, owner 3 Dec 2026): a real date, or empty to clear it.
+      if ("zelleEndDate" in op.patch) {
+        const z = op.patch.zelleEndDate;
+        if (z !== null && !(typeof z === "string" && /^\d{4}-\d{2}-\d{2}$/.test(z) && new Date(`${z}T00:00:00Z`).toISOString().slice(0, 10) === z)) return "That date is not valid. Nothing was saved.";
+      }
       if ("countryCheck" in op.patch && !["off", "monitor", "enforce"].includes(String(op.patch.countryCheck))) return "Choose off, monitor or enforce.";
-      if (t || "summerFeeCents" in op.patch || "summerSupportedCents" in op.patch || "freePaymentStep" in op.patch || "receiptsBy" in op.patch || "countryCheck" in op.patch) return reasonError(op.reason);
+      if (t || "summerFeeCents" in op.patch || "summerSupportedCents" in op.patch || "freePaymentStep" in op.patch || "receiptsBy" in op.patch || "countryCheck" in op.patch || "zelleEndDate" in op.patch) return reasonError(op.reason);
       return null;
     }
     case "flag.resolve":

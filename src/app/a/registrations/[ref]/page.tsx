@@ -226,7 +226,7 @@ export default async function RegistrationPage({ params }: { params: Promise<{ r
                     </ActionDialog>
                   )}
 
-                  <ActionDialog trigger="Add to family billing" title="Add to a family's billing (sibling)" description="One subscription per family, one line per child, no sibling discount. At most 6 children." disabledReason={families.length ? undefined : "There is no other family billing to add to."} hidden={{ k: "reg.family", ref, done: "Added to the family's billing." }} submit="Add">
+                  <ActionDialog trigger="Add to family billing" title="Add to a family's billing (sibling)" description="One subscription per family, one line per child, no sibling discount. At most 6 students." disabledReason={families.length ? undefined : "There is no other family billing to add to."} hidden={{ k: "reg.family", ref, done: "Added to the family's billing." }} submit="Add">
                     <Field label="Family">
                       <select name="familyId" className={inputClass}>
                         {families.map((f) => (

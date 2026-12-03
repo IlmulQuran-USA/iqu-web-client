@@ -7,8 +7,8 @@ import { ageOn } from "./ops.ts";
  * 28 Feb in a year without one). The wishes are version A (18 or older, to the student) or B (under 18, to the parent
  * or guardian), sent by hand from WhatsApp; nothing is sent automatically.
  *
- * The live text, with two changes the site's rules ask for (CLAUDE.md §4): "Quran" without an apostrophe, and a fuller
- * citation for the hadith than the live "(al-Hakim)". The wording waits for the owner's approval (audit: Needs owner).
+ * The live text (MESSAGE_ADULT / MESSAGE_CHILD), approved by the owner on 3 Dec 2026 with two changes: "Quran" without
+ * an apostrophe (house style), and the citation "(al-Hakim)" written in full as "(al-Hakim, al-Mustadrak 7846)".
  */
 
 export const ADULT_AGE = 18;
@@ -16,7 +16,7 @@ export const ADULT_AGE = 18;
 /** The "five before five" hadith and its citation, also shown as its own block on the page. */
 export const FIVE_BEFORE_FIVE =
   "Take advantage of five before five: your youth before your old age, your health before your sickness, your wealth before your poverty, your free time before your busyness, and your life before your death.";
-export const FIVE_BEFORE_FIVE_SOURCE = "al-Hakim, al-Mustadrak, from Ibn Abbas";
+export const FIVE_BEFORE_FIVE_SOURCE = "al-Hakim, al-Mustadrak 7846";
 
 const hadith = `The Prophet ﷺ said: "${FIVE_BEFORE_FIVE}" (${FIVE_BEFORE_FIVE_SOURCE})`;
 

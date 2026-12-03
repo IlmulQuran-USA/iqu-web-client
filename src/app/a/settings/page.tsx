@@ -63,10 +63,16 @@ export default async function SettingsPage() {
               ["Summer Ilm Camp 2026", `${day("2026-06-01")} to ${day("2026-07-31")} (finished)`],
               ["Summer Ilm Camp 2027", "Dates coming soon"],
               ["Weekend Ilm Program", "Saturday and Sunday, 10–11 AM CT"],
-              ["Zelle accepted until", st.zelleEndDate ? day(st.zelleEndDate) : "—"],
             ]}
           />
           <p className="mt-3 text-ui text-ink-muted">The billing day is the 1st for every family and cannot be changed here.</p>
+          {/* Live "Zelle end date" (Messages to families card), editable as live: owner, 3 Dec 2026. */}
+          <ActionForm hidden={{ k: "settings" }} submit="Save Zelle end date" done="Zelle end date saved. Payment messages follow it.">
+            <Field label="Zelle end date" hint="When set, every payment link message adds: “From [this date], tuition can no longer be sent by Zelle.” Leave it empty to leave the line out.">
+              <input name="zelleEnd" type="date" defaultValue={st.zelleEndDate ?? ""} className={inputClass} />
+            </Field>
+            <ReasonFields />
+          </ActionForm>
         </Panel>
 
         <Panel title="Attendance thresholds">

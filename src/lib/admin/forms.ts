@@ -149,6 +149,7 @@ export function opFromForm(f: Form): OpBody | null {
       if (f.get("freePaymentStep") !== null) patch.freePaymentStep = str(f, "freePaymentStep") === "on";
       if (f.get("summerFee") !== null) patch.summerFeeCents = dollarsToCents(str(f, "summerFee"));
       if (f.get("summerSupported") !== null) patch.summerSupportedCents = dollarsToCents(str(f, "summerSupported"));
+      if (f.get("zelleEnd") !== null) patch.zelleEndDate = str(f, "zelleEnd") || null;
       if (f.get("receiptsBy") !== null) patch.receiptsBy = str(f, "receiptsBy") === "stripe" ? "stripe" : "iqu";
       if (f.get("present") !== null) patch.thresholds = { presentPercent: Number(str(f, "present")), partialPercent: Number(str(f, "partial")), noShowAlertMinutes: Number(str(f, "noShow")) };
       if (f.get("concept") !== null) patch.homeHero = { concept: str(f, "concept"), headline: str(f, "headline"), subhead: str(f, "subhead") };

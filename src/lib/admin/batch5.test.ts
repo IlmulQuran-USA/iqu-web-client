@@ -7,7 +7,8 @@ import type { BillingAccount, BillingStatus } from "../../data/contracts/billing
 import { notInIqu } from "../../data/contracts/admin.ts";
 import { birthdayMessage, isBirthday, todaysBirthdays } from "./birthday.ts";
 import { collectedViaStripe, dashboard, feePill, payoutCards } from "./kpis.ts";
-import { applyOp, lastPaidLine, priceGuard, removeGuard, validateOp, type Actor, type Op, type OpBody } from "./ops.ts";
+import { opFromForm } from "./forms.ts";
+import { applyOp, lastPaidLine, MAX_KIDS, priceGuard, removeGuard, validateOp, type Actor, type Op, type OpBody } from "./ops.ts";
 import { couponState, discountBreakdown, exportRows, registrationsTable } from "./tables.ts";
 import { billingReportTable, reconciliationRows } from "./tables-more.ts";
 
@@ -181,7 +182,7 @@ test("gap 15: birthday wishes A (18+, to the student) and B (under 18, to the pa
   assert.match(b.text, /Today Yusuf completes 9 years, alhamdulillah\./);
   for (const m of [a.text, b.text]) {
     assert.match(m, /five before five/);
-    assert.match(m, /\(al-Hakim, al-Mustadrak, from Ibn Abbas\)/);
+    assert.match(m, /\(al-Hakim, al-Mustadrak 7846\)/);
     assert.doesNotMatch(m, /Qur'an/, "always Quran, no apostrophe");
     assert.match(m, /With du'as,\nIlm-Ul-Quran USA$/);
   }
@@ -240,4 +241,28 @@ test("gap 23: the registrations export carries the live column names in the live
   assert.ok(header.indexOf("Status") < header.indexOf("Created Via"));
   assert.ok(!header.includes("Student") && !header.includes("Ref"), "screen-only columns stay off the file");
   assert.equal(new Set(header).size, header.length, "no column twice");
+});
+
+test("owner answers, 3 Dec 2026: 6 students per family billing, the Zelle end date editable as live", () => {
+  // The cap (live MAX_KIDS = 6): a 7th student is refused with the live sentence; a 6th is still accepted.
+  const { s, r, b } = setup("active");
+  const other = s.registrations.find((x) => x.program === "monthly" && x.courseId && x.familyId !== r.familyId && !b.lines.some((l) => l.studentId === x.studentId))!;
+  const filler = (i: number) => ({ ...b.lines[0], studentId: `filler-${i}` });
+  b.lines = [...b.lines.slice(0, 1), ...Array.from({ length: MAX_KIDS - 2 }, (_, i) => filler(i))];
+  assert.equal(validateOp({ k: "reg.family", ref: other.reference, familyId: b.familyId, reason: REASON }, s, ADMIN), null);
+  b.lines.push(filler(99));
+  assert.equal(validateOp({ k: "reg.family", ref: other.reference, familyId: b.familyId, reason: REASON }, s, ADMIN), "This family already has 6 students on billing, the most one billing record can have.");
+
+  // Zelle: a real date or empty (cleared); anything else saves nothing. A reason is asked for, like every setting.
+  const form = (v: string) => {
+    const f = new FormData();
+    for (const [k, val] of [["k", "settings"], ["zelleEnd", v], ["reason", REASON]]) f.set(k, val);
+    return opFromForm(f);
+  };
+  assert.deepEqual((form("2027-01-31") as { patch: unknown }).patch, { zelleEndDate: "2027-01-31" });
+  assert.deepEqual((form("") as { patch: unknown }).patch, { zelleEndDate: null });
+  for (const bad of ["2027-02-30", "31/01/2027", "soon"]) assert.equal(validateOp({ k: "settings", patch: { zelleEndDate: bad }, reason: REASON }, s, ADMIN), "That date is not valid. Nothing was saved.", bad);
+  assert.equal(run(s, { k: "settings", patch: { zelleEndDate: "2027-01-31" }, reason: REASON }), null);
+  assert.equal(s.settings.zelleEndDate, "2027-01-31");
+  assert.match(validateOp({ k: "settings", patch: { zelleEndDate: null }, reason: "" }, s, ADMIN) ?? "", /reason/);
 });

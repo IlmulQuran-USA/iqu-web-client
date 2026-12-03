@@ -150,6 +150,11 @@ Non-goals for v1: a self-serve course marketplace, native apps, in-house video, 
   13. Changing a reduced fee's fund applies to new months only and is logged; past ledger rows are never rewritten.
   14. In the demo family, Maryam is fully funded (full scholarship).
   - **Live plugin facts recorded** (iqu-registration v3.7.20, read-only, 27 Nov 2026): coupon codes end in **6** random characters (`{SHORT}-{YYMMDD}-{RAND6}-{VALUE}`; PLUGIN-INVENTORY's "RAND4" is wrong); the plugin has a billing-day setting (1–28), shown read-only as the 1st (K1); the registrations and coupon exports ignore the active filters (fixed in the new admin).
+  - **Admin parity answers** (owner, 3 Dec 2026; checked against the live iqu-registration 3.7.22, read-only; report `F:/iqu-setup/reports/admin-parity-batch5.md`):
+    1. **Birthday wishes:** the live text (`class-iqu-birthday.php` MESSAGE_ADULT for students 18 and over, MESSAGE_CHILD for the parent of a younger student), with two changes: "Qur'an" is written "Quran" (house style), and the citation "(al-Hakim)" is written "(al-Hakim, al-Mustadrak 7846)".
+    2. **At most 6 students on one family billing record** (live MAX_KIDS = 6). Adding a 7th is refused: "This family already has 6 students on billing, the most one billing record can have."
+    3. **The Zelle end date stays editable in Settings**, as live (current value 30 Nov 2026). As live, whenever a date is set, payment messages add "From [date], tuition can no longer be sent by Zelle."; an empty date leaves the line out.
+    4. **Coupons stay deletable, even after use**, as live: past uses stay in the record, and the code stops working.
 - **K2 · Phone number** (CONTENT-ADDENDUM.md §7), closed by the owner, 22 Nov 2026: +1 (214) 529-3544 is correct (the live Contact page and the enrollment plugin). The (214) 662-1591 on the live About page is outdated; never use it.
 
 ## Brand Commitments

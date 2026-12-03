@@ -71,7 +71,7 @@ export function paymentMessage(
     students: Pick<Student, "id" | "firstName">[];
     link: string;
     firstCharge: string | null;
-    /** Settings "Zelle accepted until" (YYYY-MM-DD), only while it is still ahead; null leaves the line out. */
+    /** Settings "Zelle end date" (YYYY-MM-DD), as live: the line shows whenever a date is set; null leaves it out. */
     zelleEnd?: string | null;
   },
 ): string {

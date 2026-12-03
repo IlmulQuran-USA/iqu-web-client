@@ -65,7 +65,8 @@ export default async function FamilyPage({ params }: { params: Promise<{ id: str
   const phone = regOf(b.lines[0]?.studentId ?? "")?.whatsapp ?? "";
   const link = ctx.preview ? "[the family's secure payment link]" : "";
   // The Zelle line only while Zelle is still accepted (live: the optional "Zelle end date" setting).
-  const zelleEnd = s.settings.zelleEndDate && s.settings.zelleEndDate >= s.anchor ? s.settings.zelleEndDate : null;
+  // As live: the Zelle line follows the settings date whenever one is set (owner, 3 Dec 2026: editable as live).
+  const zelleEnd = s.settings.zelleEndDate || null;
   const messages = MESSAGE_KINDS.map((m) => {
     const text = paymentMessage(m.kind, { family: { guardianName: guardian }, billing: b, students: people, link, firstCharge: b.nextChargeOn, zelleEnd });
     return { kind: m.kind, label: m.label, text, href: whatsappHref(phone, text) };
@@ -196,7 +197,7 @@ export default async function FamilyPage({ params }: { params: Promise<{ id: str
                 );
               })}
             </ul>
-            <p className="mt-3 text-ui text-ink-muted">At most 6 children on one family billing. Add a sibling from their enrollment record (Add to family billing). No sibling discount.</p>
+            <p className="mt-3 text-ui text-ink-muted">At most 6 students on one family billing. Add a sibling from their enrollment record (Add to family billing). No sibling discount.</p>
           </Panel>
 
           <Panel title="Unpaid earlier months" id="arrears">
