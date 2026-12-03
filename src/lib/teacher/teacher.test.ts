@@ -253,6 +253,7 @@ test("teacher@ sees only their own active students: eight in monthly courses and
       "every class is with one of the teacher's students",
     );
     assert.equal("overlapMinutes" in c, false, "never the Zoom minutes");
+    assert.equal("presence" in c, false, "nor the join and leave times");
     assert.equal("teacherId" in c, false);
   }
   const text = JSON.stringify(v);

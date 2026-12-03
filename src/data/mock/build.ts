@@ -324,6 +324,7 @@ export function buildDataset(now: Date): Dataset {
 
   const sessions = buildSessions(plans, anchor, now);
   forceStories(sessions, anchor, now);
+  for (const s of sessions) s.presence = presenceOf(s, now);
   const billing = buildBilling(families, students, help, familyStatus, signupOf, anchor);
   const registrations = buildRegistrations(students, anchor, random);
 
@@ -373,7 +374,54 @@ function sessionAt(plan: Plan, ymd: string, slot: string, minutes: number, kind:
     status = statusFromOverlap({ ...facts, scheduledMinutes: minutes }, THRESHOLDS);
     overlapMinutes = status === "class-not-held" ? null : facts.overlapMinutes;
   }
-  return { id, studentId: plan.studentId, teacherId: plan.teacherId, courseId: plan.courseId, startsAt: start.toISOString(), minutes, kind, state, status, overlapMinutes };
+  return { id, studentId: plan.studentId, teacherId: plan.teacherId, courseId: plan.courseId, startsAt: start.toISOString(), minutes, kind, state, status, overlapMinutes, presence: null };
+}
+
+const MIN = 60_000;
+const iso = (ms: number) => new Date(ms).toISOString();
+
+/**
+ * Who was in the Zoom meeting and when (admin views: OverlapBar, live board). Drawn after the stories are
+ * forced, from the final status, so the intervals always agree with it: their overlap is exactly
+ * `overlapMinutes`. A class running now draws who has joined so far; most have both, a few show the live
+ * board's red and amber states (student not joined, teacher not there yet, not started).
+ */
+function presenceOf(s: ClassSession, now: Date): ClassSession["presence"] {
+  if (s.state === "upcoming") return null;
+  const r = rng(hash(`presence-${s.id}`));
+  const start = new Date(s.startsAt).getTime();
+  const end = start + s.minutes * MIN;
+  if (s.state === "in_progress") {
+    const elapsed = Math.floor((now.getTime() - start) / MIN);
+    const at = (late: number) => ({ from: iso(start + Math.min(late, elapsed) * MIN), to: null });
+    const roll = r();
+    if (roll < 0.8) return { teacher: at(int(r, 0, 2)), student: at(int(r, 0, 4)) };
+    if (roll < 0.88) return { teacher: at(int(r, 0, 2)), student: null };
+    if (roll < 0.95) return { teacher: null, student: at(int(r, 0, 3)) };
+    return { teacher: null, student: null };
+  }
+  const teacherFrom = start + int(r, 0, 2) * MIN;
+  // The teacher stays at least as long as the minutes measured together.
+  const teacherTo = Math.max(end + int(r, 0, 3) * MIN, teacherFrom + (s.overlapMinutes ?? 0) * MIN);
+  switch (s.status) {
+    case "present":
+    case "partial":
+    case "technical-issue": {
+      const overlap = s.overlapMinutes ?? 0;
+      const room = Math.max(0, Math.floor((teacherTo - teacherFrom) / MIN) - overlap);
+      const gap = s.status === "present" ? Math.min(room, int(r, 0, 3)) : int(r, 0, room);
+      const from = teacherFrom + gap * MIN;
+      return { teacher: { from: iso(teacherFrom), to: iso(teacherTo) }, student: { from: iso(from), to: iso(from + overlap * MIN) } };
+    }
+    case "student-absent":
+      return { teacher: { from: iso(teacherFrom), to: iso(teacherTo) }, student: null };
+    case "teacher-no-show": {
+      const from = start + int(r, 0, 3) * MIN;
+      return { teacher: null, student: { from: iso(from), to: iso(from + int(r, 10, 20) * MIN) } };
+    }
+    default:
+      return { teacher: null, student: null };
+  }
 }
 
 function buildSessions(plans: Plan[], anchor: string, now: Date): ClassSession[] {

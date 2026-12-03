@@ -27,6 +27,7 @@ import {
   NotebookText,
   MessagesSquare,
   ScrollText,
+  Search,
   Settings,
   TicketPercent,
   TrendingUp,
@@ -57,7 +58,7 @@ import { cn } from "@/lib/cn";
  * Sign out is a form POST (a server action), never a link.
  */
 
-export type NavItem = { label: string; href: string; icon: LucideIcon; group?: string; /** On the phone tab bar. */ tab?: boolean };
+export type NavItem = { label: string; href: string; icon: LucideIcon; group?: string; /** On the phone tab bar. */ tab?: boolean; /** A count shown beside the label (the admin's open flags). */ count?: number };
 
 /** Built destinations per area. The admin's (Batch 2) are grouped by daily use (plan §4.5). */
 export const AREA_NAV: Record<Area, NavItem[]> = {
@@ -130,6 +131,7 @@ export function AppShell({
   preview,
   extraNav = [],
   bell,
+  admin,
   children,
 }: {
   area: Area;
@@ -143,9 +145,11 @@ export function AppShell({
   extraNav?: NavItem[];
   /** The notifications bell: where it goes and how many are unread. */
   bell?: { href: string; unread: number };
+  /** The admin's top bar (plan §4.5): the global search box and the open-flags count on Flags. */
+  admin?: { openFlags: number };
   children: ReactNode;
 }) {
-  const nav = [...AREA_NAV[area], ...extraNav];
+  const nav = [...AREA_NAV[area], ...extraNav].map((i) => (admin && i.href === "/a/flags" ? { ...i, count: admin.openFlags } : i));
   // Phones: the items marked as tabs plus More; else up to five destinations as tabs; more (the admin) as a menu in the top bar.
   const marked = nav.filter((i) => i.tab);
   const tabItems = marked.length ? marked : nav.length > 1 && nav.length <= 5 ? nav : [];
@@ -205,6 +209,36 @@ export function AppShell({
                 {AREA_NAME[area]} · <span className="font-medium text-ink">{title}</span>
               </p>
             </div>
+            {admin ? (
+              <>
+                <form action="/a/search" role="search" className="hidden md:block">
+                  <label htmlFor="shell-search" className="sr-only">
+                    Search students, families, teachers and IQU numbers
+                  </label>
+                  <span className="relative block">
+                    <Search aria-hidden="true" strokeWidth={1.5} className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
+                    <input
+                      id="shell-search"
+                      name="q"
+                      type="search"
+                      placeholder="Search"
+                      autoComplete="off"
+                      spellCheck={false}
+                      maxLength={80}
+                      className="min-h-11 w-56 rounded-input border border-field-border bg-paper py-2 pr-3 pl-9 text-ui text-ink placeholder:text-ink-muted hov:border-ink xl:w-72"
+                    />
+                  </span>
+                </form>
+                <Link
+                  href="/a/search"
+                  aria-current={current === "/a/search" ? "page" : undefined}
+                  className="inline-flex size-11 shrink-0 items-center justify-center rounded-button text-ink transition-colors duration-(--duration-micro) ease-riwaq hov:bg-surface-2 md:hidden"
+                >
+                  <Search aria-hidden="true" strokeWidth={1.5} className="size-5" />
+                  <span className="sr-only">Search</span>
+                </Link>
+              </>
+            ) : null}
             {preview ? (
               <span className="hidden sm:contents">
                 <PreviewTag />
@@ -312,6 +346,12 @@ function SideLink({ item, current = false }: { item: NavItem; current?: boolean 
     >
       <Icon aria-hidden="true" strokeWidth={1.5} className={cn("size-5 shrink-0", current ? "text-accent-strong" : "text-ink-muted")} />
       {item.label}
+      {item.count ? (
+        <span className="ml-auto inline-flex h-6 min-w-6 items-center justify-center rounded-pill bg-warning-tint px-1.5 text-ui-xs font-medium text-warning tabular-nums">
+          {item.count}
+          <span className="sr-only"> open</span>
+        </span>
+      ) : null}
     </Link>
   );
 }

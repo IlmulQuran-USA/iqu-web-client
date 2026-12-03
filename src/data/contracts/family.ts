@@ -46,7 +46,7 @@ export type HomeworkSubmission = {
 };
 
 /** A class as a parent sees it: status and scheduled length; no Zoom minutes. */
-export type FamilySession = Omit<ClassSession, "overlapMinutes">;
+export type FamilySession = Omit<ClassSession, "overlapMinutes" | "presence">;
 
 export type NotifyEvent = "class_change" | "missed_class" | "payment" | "report" | "message";
 export type NotifyChannel = "email" | "inApp";

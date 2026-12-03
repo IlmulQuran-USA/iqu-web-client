@@ -161,6 +161,23 @@ test("statuses are measured facts: each one matches its overlap under the thresh
     }
   }
   assert.ok(data.sessions.some((s) => s.state === "upcoming"));
+  // Who was in the meeting agrees with the status: the intervals overlap by exactly the measured minutes.
+  const ms = (i: { from: string; to: string | null }) => [Date.parse(i.from), i.to ? Date.parse(i.to) : Infinity] as const;
+  for (const s of data.sessions) {
+    if (s.state === "upcoming") {
+      assert.equal(s.presence, null, s.id);
+      continue;
+    }
+    if (s.state !== "ended") continue;
+    const { teacher, student } = s.presence!;
+    assert.equal(!!teacher, s.status === "present" || s.status === "partial" || s.status === "technical-issue" || s.status === "student-absent", `teacher ${s.id}`);
+    assert.equal(!!student, s.status === "present" || s.status === "partial" || s.status === "technical-issue" || s.status === "teacher-no-show", `student ${s.id}`);
+    if (teacher && student) {
+      const [a, b] = ms(teacher);
+      const [c, d] = ms(student);
+      assert.equal(Math.round((Math.min(b, d) - Math.max(a, c)) / 60_000), s.overlapMinutes, `overlap ${s.id}`);
+    }
+  }
   // A teacher never has two classes at the same moment (group classes aside).
   const seen = new Set<string>();
   for (const s of data.sessions.filter((x) => x.courseId)) {

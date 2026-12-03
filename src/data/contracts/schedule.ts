@@ -49,7 +49,44 @@ export type ClassSession = {
    * (owner, 27 Nov 2026).
    */
   overlapMinutes: number | null;
+  /**
+   * When each side was in the Zoom meeting (spec §7C OverlapBar, §7D.6 live board): admin views only, like
+   * the minutes. null before the class starts; a side that never joined is null; `to` is null while that side
+   * is still in the meeting. Live: from the Zoom webhook's join and leave events.
+   */
+  presence: Presence | null;
 };
+
+export type Interval = { from: string; to: string | null };
+export type Presence = { teacher: Interval | null; student: Interval | null };
+
+/** What the live board shows for a class right now (spec §7D.6 indicators), from its state and who has joined. */
+export type LiveState =
+  | { kind: "upcoming" }
+  | { kind: "not-started" }
+  | { kind: "running"; since: string }
+  | { kind: "student-not-joined"; since: string }
+  | { kind: "teacher-waiting"; since: string; noShow: boolean }
+  | { kind: "ended" };
+
+/** Pure: every adapter uses it. `noShow` once the student has waited `noShowAlertMinutes` past the start (settings, never hard-coded). */
+export function liveStateOf(s: Pick<ClassSession, "state" | "startsAt" | "presence">, now: Date, t: Thresholds): LiveState {
+  if (s.state === "upcoming") return { kind: "upcoming" };
+  if (s.state === "ended") return { kind: "ended" };
+  const here = (i: Interval | null | undefined) => !!i && i.to === null;
+  const teacher = here(s.presence?.teacher);
+  const student = here(s.presence?.student);
+  if (teacher && student) {
+    const later = [s.presence!.teacher!.from, s.presence!.student!.from].sort().at(-1)!;
+    return { kind: "running", since: later };
+  }
+  if (teacher) return { kind: "student-not-joined", since: s.presence!.teacher!.from };
+  if (student) {
+    const late = now.getTime() - new Date(s.startsAt).getTime() >= t.noShowAlertMinutes * 60_000;
+    return { kind: "teacher-waiting", since: s.presence!.student!.from, noShow: late };
+  }
+  return { kind: "not-started" };
+}
 
 export interface ScheduleRepo {
   thresholds(): Promise<Thresholds>;

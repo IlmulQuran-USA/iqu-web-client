@@ -24,7 +24,7 @@ export async function adminContext(path: string): Promise<AdminContext> {
 
 export function AdminShell({ ctx, title, current, children }: { ctx: AdminContext; title: string; current: string; children: ReactNode }) {
   return (
-    <AppShell area="a" title={title} current={current} account={ctx.viewer} preview={ctx.preview}>
+    <AppShell area="a" title={title} current={current} account={ctx.viewer} preview={ctx.preview} admin={{ openFlags: ctx.snap.flags.filter((f) => !f.resolved).length }}>
       {children}
     </AppShell>
   );

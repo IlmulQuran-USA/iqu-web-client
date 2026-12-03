@@ -50,6 +50,7 @@ test("parents never see the Zoom minutes: no overlap on any class in the view", 
   const v = (await src.family.view("f-siddiqui"))!;
   assert.ok(v.sessions.every((s) => !("overlapMinutes" in s)));
   assert.equal(JSON.stringify(v).includes("overlapMinutes"), false);
+  assert.equal(JSON.stringify(v).includes("presence"), false, "nor when each side was in the meeting");
 });
 
 test("a child page for someone else's child is a 404 (childOf returns null)", async () => {

@@ -2,7 +2,10 @@ import { AttendanceStatusBadge } from "@/components/portal/AttendanceStatusBadge
 import { AppShell } from "@/components/portal/AppShell";
 import { dayIn } from "@/components/portal/days";
 import { longDateIn, timeWithZone } from "@/components/portal/format";
-import { getData, type ClassSession, type Student } from "@/data";
+import { getData, type ClassSession, type Student, type Thresholds } from "@/data";
+import { liveStateOf, type LiveState } from "@/data/contracts/schedule";
+import { LiveRefresh } from "@/components/admin/LiveRefresh";
+import { OverlapBar } from "@/components/admin/OverlapBar";
 import { requireArea } from "@/lib/auth/viewer";
 import { pageMetadata } from "@/lib/metadata";
 import { cn } from "@/lib/cn";
@@ -17,6 +20,9 @@ import Link from "next/link";
  * scheduled length, minutes together, share, status) and Contact (a WhatsApp
  * text for the teacher, copied and sent by hand; nothing is sent from here),
  * plus a link to Flags. Nothing on this board marks attendance (spec §7C).
+ * Parity audit (3 Dec 2026): the live indicators of spec §7D.6 (running, student not joined, teacher no-show
+ * with "waiting since", not started, completed with its minutes), the OverlapBar in Details, and a refresh
+ * every 30 seconds while the tab is visible.
  */
 
 export const instant = false;
@@ -30,10 +36,36 @@ export const metadata = pageMetadata({
 
 const ZONE = "America/Chicago";
 
-function SessionLine({ s, student, now }: { s: ClassSession; student: Student | undefined; now: Date }) {
+const chip = "inline-flex min-h-7 items-center gap-1.5 rounded-chip px-2.5 text-ui font-medium tabular-nums";
+const minsSince = (iso: string, now: Date) => Math.max(1, Math.round((now.getTime() - Date.parse(iso)) / 60_000));
+
+/** The live indicator (spec §7D.6): what Zoom says right now, in words, never colour alone. */
+function LiveChip({ live, now }: { live: LiveState; now: Date }) {
+  switch (live.kind) {
+    case "running":
+      return <span className={cn(chip, "bg-info-tint text-info")}>Running · {minsSince(live.since, now)} min</span>;
+    case "student-not-joined":
+      return <span className={cn(chip, "bg-danger-tint text-danger")}>Student not joined · teacher waiting {minsSince(live.since, now)} min</span>;
+    case "teacher-waiting":
+      return live.noShow ? (
+        <span className={cn(chip, "bg-danger-tint text-danger")}>Teacher no-show · student waiting since {timeWithZone(new Date(live.since), ZONE)}</span>
+      ) : (
+        <span className={cn(chip, "bg-warning-tint text-warning")}>Student waiting for the teacher · {minsSince(live.since, now)} min</span>
+      );
+    case "not-started":
+      return <span className={cn(chip, "bg-warning-tint text-warning")}>Not started</span>;
+    default:
+      return <span className="text-ui text-ink-muted">Upcoming</span>;
+  }
+}
+
+function SessionLine({ s, student, now, thresholds }: { s: ClassSession; student: Student | undefined; now: Date; thresholds: Thresholds }) {
   const start = new Date(s.startsAt);
   const name = student ? `${student.firstName} ${student.lastName}` : "Student";
+  const live = liveStateOf(s, now, thresholds);
   const contact = `As-salamu alaykum. Your ${timeWithZone(start, ZONE)} class with ${name} ${s.state === "ended" ? "did not take place" : "is due now"}. Please join, or tell us if something is wrong. JazakAllahu khairan, Ilm-Ul-Quran USA`;
+  // The teacher is the one to nudge when they are not in the meeting; a missing student is the family's call (Flags).
+  const teacherMissing = live.kind === "teacher-waiting" || live.kind === "not-started" || (s.state === "ended" && s.status === "teacher-no-show");
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
       <span className="min-w-0">
@@ -42,13 +74,12 @@ function SessionLine({ s, student, now }: { s: ClassSession; student: Student | 
         {s.kind === "makeup" ? <span className="text-ink-muted"> · make-up</span> : null}
       </span>
       {s.state === "ended" && s.status ? (
-        <AttendanceStatusBadge status={s.status} />
-      ) : s.state === "in_progress" ? (
-        <span className="inline-flex min-h-7 items-center gap-1.5 rounded-chip bg-info-tint px-2.5 text-ui font-medium text-info">
-          Running · {Math.max(1, Math.round((now.getTime() - start.getTime()) / 60_000))} min
+        <span className="flex flex-wrap items-center gap-2">
+          <AttendanceStatusBadge status={s.status} />
+          {s.overlapMinutes ? <span className="text-ui text-ink-muted">Completed · {s.overlapMinutes} min</span> : null}
         </span>
       ) : (
-        <span className="text-ui text-ink-muted">Upcoming</span>
+        <LiveChip live={live} now={now} />
       )}
       <span className="flex basis-full flex-wrap items-center gap-2">
         <details className="group">
@@ -66,9 +97,10 @@ function SessionLine({ s, student, now }: { s: ClassSession; student: Student | 
               </div>
             ))}
           </dl>
-          <p className="mb-2 text-ui-xs text-ink-muted">Measured by Zoom; read only. Raw join and leave events show here once the Zoom webhook is connected.</p>
+          {s.presence ? <OverlapBar startsAt={s.startsAt} minutes={s.minutes} presence={s.presence} now={now} zone={ZONE} /> : null}
+          <p className="mb-2 text-ui-xs text-ink-muted">Measured by Zoom; join and leave times as Zoom reported them; read only.</p>
         </details>
-        {s.state !== "ended" || s.status === "teacher-no-show" ? <CopyButton value={contact} label={`message to the teacher about ${name}`} /> : null}
+        {teacherMissing ? <CopyButton value={contact} label={`message to the teacher about ${name}`} /> : null}
       </span>
     </li>
   );
@@ -79,7 +111,14 @@ export default async function LiveBoardPage() {
   const data = getData();
   const now = new Date();
   const today = dayIn(ZONE, now);
-  const [sessions, teachers, students] = await Promise.all([data.schedule.between(today.from, today.to), data.people.teachers(), data.people.students()]);
+  const [sessions, teachers, students, thresholds, snap] = await Promise.all([
+    data.schedule.between(today.from, today.to),
+    data.people.teachers(),
+    data.people.students(),
+    data.schedule.thresholds(),
+    data.admin.snapshot(),
+  ]);
+  const openFlags = snap.flags.filter((f) => !f.resolved).length;
   const studentById = new Map(students.map((s) => [s.id, s]));
 
   const completed = sessions.filter((s) => s.state === "ended" && (s.status === "present" || s.status === "partial" || s.status === "technical-issue")).length;
@@ -93,10 +132,11 @@ export default async function LiveBoardPage() {
   ];
 
   return (
-    <AppShell area="a" title="Live board" current="/a/live" account={viewer} preview={data.mode === "mock"}>
+    <AppShell area="a" title="Live board" current="/a/live" account={viewer} preview={data.mode === "mock"} admin={{ openFlags }}>
+      <LiveRefresh />
       <h1 className="font-display text-display-md font-medium text-ink">Live board</h1>
       <p className="mt-2 text-body text-ink-body">
-        {longDateIn(now, ZONE)} · times in Central Time (CT) ·{" "}
+        {longDateIn(now, ZONE)} · times in Central Time (CT) · updates every 30 seconds ·{" "}
         <Link href="/a/flags" className="inline-flex min-h-11 min-w-11 items-center text-link underline underline-offset-2">
           Flags
         </Link>
@@ -128,7 +168,7 @@ export default async function LiveBoardPage() {
               {mine.length ? (
                 <ul className="mt-2 divide-y divide-rule text-ui">
                   {mine.map((s) => (
-                    <SessionLine key={s.id} s={s} student={studentById.get(s.studentId)} now={now} />
+                    <SessionLine key={s.id} s={s} student={studentById.get(s.studentId)} now={now} thresholds={thresholds} />
                   ))}
                 </ul>
               ) : null}
