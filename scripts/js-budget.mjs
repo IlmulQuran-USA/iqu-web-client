@@ -61,6 +61,8 @@ const PRIVATE = [
 const PORTAL_KB = Number(process.env.JS_BUDGET_PORTAL_KB ?? 220);
 const ADMIN_KB = Number(process.env.JS_BUDGET_ADMIN_KB ?? 260);
 // "2026-11" when run in December: the mock's last whole month, which always has a report and a paid receipt.
+/** A day n days from today, YYYY-MM-DD (any day of a week opens that week on /s/schedule). */
+const DAY = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 const LAST_MONTH = (() => {
   const d = new Date();
   d.setUTCDate(1);
@@ -83,8 +85,10 @@ const PORTAL_PAGES = [
   // with the date, so they are read from the page that links to them (`from` + `pick`).
   ...[
     "/s/overview", "/s/overview?join=armed", "/s/course", "/s/schedule", "/s/schedule?view=month", "/s/schedule/reschedule",
-    { path: "/s/classroom/*", from: "/s/schedule", pick: /href="(\/s\/classroom\/[^"?#]+)"/ },
-    { path: "/s/classroom/*?join=ended", from: "/s/schedule#recent", pick: /href="\/s\/messages\/new\?class=([^"&#]+)"/, as: (id) => `/s/classroom/${id}` },
+    // /s/schedule shows one week (parity batch 3): an upcoming class from two weeks ahead, an ended one from last week,
+    // so a link is always there whatever the day of the week.
+    { path: "/s/classroom/*", from: `/s/schedule?week=${DAY(14)}`, pick: /href="(\/s\/classroom\/[^"?#]+)"/ },
+    { path: "/s/classroom/*?join=ended", from: `/s/schedule?week=${DAY(-7)}`, pick: /href="\/s\/messages\/new\?class=([^"&#]+)"/, as: (id) => `/s/classroom/${id}` },
     "/s/progress", "/s/homework", "/s/homework?tab=reviewed", "/s/reports", `/s/reports/rp-s-farhana-${LAST_MONTH}`, "/s/certificates",
     "/s/certificates/ct-s-farhana-1", "/s/billing", "/s/billing?state=past_due", "/s/billing/pay?state=unpaid", "/s/billing/payment-method",
     `/s/billing/receipts/pay-f-karim-${LAST_MONTH}`, "/s/messages", "/s/messages/new",
