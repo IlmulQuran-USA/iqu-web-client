@@ -69,7 +69,7 @@ export function Specimen({ opt, wide = false }: { opt: FontOption; wide?: boolea
       {/* Home hero */}
       <section className="px-5 py-8">
         <p className="eyebrow">{homeHero.eyebrow}</p>
-        <h3 className={wide ? "mt-3 text-display-xl text-ink" : "mt-3 text-display-md text-ink"} style={head}>
+        <h3 className={wide ? "mt-3 text-display-md text-ink sm:text-display-lg xl:text-display-xl" : "mt-3 text-display-md text-ink"} style={head}>
           {highlight(homeHero.headline, homeHero.highlight)}
         </h3>
         <p className="mt-4 max-w-measure text-body-lg text-ink-body">{homeHero.subhead}</p>
