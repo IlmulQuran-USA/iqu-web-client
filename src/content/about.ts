@@ -56,6 +56,23 @@ export const aboutMissionGoal = [
   },
 ] as const;
 
+/**
+ * By the numbers (spec §7.6 section 5; plan giving-about-shape-plan.md Page 2, section 5; parity audit,
+ * 3 Dec 2026). Only sourced figures: students and instructors (PRODUCT.md "Evidence on Hand", owner-
+ * confirmed, as in the Home trust strip), management staff (live Donate page, "05+ Staff"), and the help
+ * share (./aid.ts, live data 25 Nov 2026). "Countries reached" and "languages" have no source, so they
+ * are left out. Shown as they are, with no count-up: the figures are approximate.
+ */
+export const aboutNumbers = {
+  heading: "By the numbers",
+  items: [
+    { value: "250+", label: "students taught" },
+    { value: "25+", label: "qualified instructors" },
+    { value: "5+", label: "management staff" },
+    { value: "About half", label: "of our students receive help with fees" },
+  ],
+} as const;
+
 /** Help with fees: the corrected claim and the ask-for-help line (./aid.ts). */
 export const aboutFees = {
   heading: "Help with fees",

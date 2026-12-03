@@ -1,5 +1,5 @@
 import { draft, draftList, live, liveList, pending, pendingList } from "./copy";
-import { renamedInstructorSlugs, liveInstructorPaths } from "./legacy-paths";
+import { renamedInstructorSlugs, liveInstructorPaths, oldInstructorPaths } from "./legacy-paths";
 import { instructorSchema, type Instructor } from "./types";
 
 /*
@@ -321,7 +321,14 @@ export const instructors: Instructor[] = instructorSchema.array().parse([
     bio: live(
       "Maha Rashed is a Hafizah who teaches Quran reading with Tajweed, recitation and memorization, and foundational Islamic education, with a calm, encouraging style.",
     ),
-    qualifications: pendingList,
+    // From her live profile's qualifications (parity audit, 3 Dec 2026). Draft: owner to confirm.
+    qualifications: draftList([
+      "Hafizah of the Quran",
+      "Tajweed and Quranic recitation",
+      "Teaches Quran reading and memorization",
+      "Basic Islamic studies and etiquette",
+      "Teaches children and beginners with patience and clarity",
+    ]),
     photo: null,
   },
   {
@@ -334,7 +341,14 @@ export const instructors: Instructor[] = instructorSchema.array().parse([
     bio: live(
       "Hafezah Nuha Rashed is a Quran teacher with strong expertise in memorization and recitation. She teaches Quran reading, memorization and basic Islamic education with a gentle, clear approach.",
     ),
-    qualifications: pendingList,
+    // From her live profile's qualifications (parity audit, 3 Dec 2026). Draft: owner to confirm.
+    qualifications: draftList([
+      "Completed Hifz of the Quran with Tajweed",
+      "Teaches Quran reading, recitation and memorization",
+      "Basic Islamic knowledge and etiquette",
+      "Experienced with young learners and beginners",
+      "Teaches in English and Bengali",
+    ]),
     photo: null,
   },
   {
@@ -347,7 +361,13 @@ export const instructors: Instructor[] = instructorSchema.array().parse([
     bio: live(
       "Hafezah Humayra Afrin is a Hafizah skilled in Quran reading, recitation with Tajweed and memorization, who also teaches foundational Islamic education.",
     ),
-    qualifications: pendingList,
+    // From her live profile's qualifications (parity audit, 3 Dec 2026). Draft: owner to confirm.
+    qualifications: draftList([
+      "Hafizah of the Quran",
+      "Strong command of Tajweed and Quranic recitation",
+      "Teaches Quran reading, recitation and memorization",
+      "Teaches basic Islamic studies to children and beginners",
+    ]),
     noindex: true,
     photo: null,
   },
@@ -366,7 +386,14 @@ export const instructors: Instructor[] = instructorSchema.array().parse([
     bio: live(
       "Shifa Jalal is a Quran teacher focused on a solid foundation in reading and recitation, who teaches basic Islamic education to children and beginners with a calm, caring style.",
     ),
-    qualifications: pendingList,
+    // From her live profile's qualifications (parity audit, 3 Dec 2026). Draft: owner to confirm. Its
+    // language line ("Fluent in English and Bengali") waits on the dataNote above.
+    qualifications: draftList([
+      "Completed Quranic studies with Tajweed",
+      "Teaches Quran reading and recitation",
+      "Basic Islamic education for young learners",
+      "Student-centered teaching methods",
+    ]),
     photo: null,
   },
   {
@@ -395,7 +422,7 @@ export const instructorIds = instructors.map((i) => i.id);
 if (new Set(Object.values(liveInstructorPaths)).size !== instructors.length) {
   throw new Error("legacy-paths.ts: liveInstructorPaths must map every instructor exactly once");
 }
-for (const to of [...Object.values(liveInstructorPaths), ...Object.values(renamedInstructorSlugs)]) {
+for (const to of [...Object.values(liveInstructorPaths), ...Object.values(oldInstructorPaths), ...Object.values(renamedInstructorSlugs)]) {
   if (!instructorIds.includes(to)) throw new Error(`legacy-paths.ts redirects to unknown instructor "${to}"`);
 }
 

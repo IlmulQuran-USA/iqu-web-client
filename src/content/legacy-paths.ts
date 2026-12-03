@@ -66,6 +66,19 @@ export const liveInstructorPaths: Record<string, string> = {
   "/instructor/mufti-muaj-al-juhany": "mufti-muaj-al-juhany",
 };
 
+/**
+ * Older WordPress slugs of five profiles (the posts were renamed; WordPress still answers each with a 301
+ * to the current profile, and the live /instructors page links them). Checked on the live site, 3 Dec 2026.
+ * Kept apart from liveInstructorPaths, which names each profile exactly once.
+ */
+export const oldInstructorPaths: Record<string, string> = {
+  "/instructor/bashir-uddin": "mawlana-mouinul-islam",
+  "/instructor/hoissain-ali": "mufti-mushfiqur-rahman",
+  "/instructor/maolana-nadir-ali": "mufti-shamsuddin-rois",
+  "/instructor/muaj-al-juhany": "mufti-muaj-al-juhany",
+  "/instructor/mufti-taqi-usmani": "mufti-ariful-islam",
+};
+
 /*
  * Each live profile goes to its own new profile, and a renamed new slug to its
  * current one (legacyRedirectMap below). Anything else under /instructor/ (an
@@ -250,7 +263,7 @@ export function fileRedirects(production: boolean, wpOrigin: string | null = nul
 function contentPaths(): Record<string, string> {
   const out: Record<string, string> = {};
   for (const r of legacyCourseRedirects()) out[r.source] = r.destination;
-  for (const [from, to] of Object.entries(liveInstructorPaths)) out[from] = `/instructors/${to}`;
+  for (const [from, to] of Object.entries({ ...liveInstructorPaths, ...oldInstructorPaths })) out[from] = `/instructors/${to}`;
   for (const [from, to] of Object.entries(renamedInstructorSlugs)) out[`/instructors/${from}`] = `/instructors/${to}`;
   return out;
 }

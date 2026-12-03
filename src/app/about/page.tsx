@@ -6,6 +6,7 @@ import { MotionProvider } from "@/components/motion/MotionProvider";
 import { Header } from "@/components/layout/Header";
 import { Reveal, RevealItem } from "@/components/motion/Reveal";
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
+import { StatList } from "@/components/ui/StatCard";
 import {
   aboutFees,
   aboutGiving,
@@ -13,6 +14,7 @@ import {
   aboutLegal,
   aboutMeta,
   aboutMissionGoal,
+  aboutNumbers,
   aboutStory,
   aboutTeachers,
   aboutTeaching,
@@ -23,10 +25,11 @@ import { pageMetadata } from "@/lib/metadata";
 /*
  * About — /about (spec §7.6; plan giving-about-shape-plan.md Page 2; owner,
  * 26 Nov 2026). Section order: header (who we are) · history · mission and
- * goal · help with fees · how we teach · our teachers · organization
- * information · the quiet giving line · the enrollment band (the page's one
- * filled button). The timeline, the numbers and leadership are not rendered
- * until the owner supplies them (src/content/about.ts, listed by content:check).
+ * goal · help with fees · how we teach · by the numbers (parity audit, 3 Dec
+ * 2026) · our teachers · organization information · the quiet giving line ·
+ * the enrollment band (the page's one filled button). The timeline and
+ * leadership are not rendered until the owner supplies them
+ * (src/content/about.ts, listed by content:check).
  */
 
 export const metadata = pageMetadata({ title: aboutMeta.title, description: aboutMeta.description, path: "/about" });
@@ -105,6 +108,13 @@ export default function AboutPage() {
               })}
             </ul>
             <TextLink label={aboutTeaching.link.label} href={aboutTeaching.link.href} className="mt-8" />
+          </Reveal>
+
+          <Reveal as="section" aria-labelledby="numbers-title" className="border-t border-rule py-12 md:py-16">
+            <h2 id="numbers-title" className="text-heading-xl md:text-display-md">
+              {aboutNumbers.heading}
+            </h2>
+            <StatList items={aboutNumbers.items} className="mt-8" />
           </Reveal>
 
           <Reveal as="section" aria-labelledby="teachers-title" className="border-t border-rule py-12 md:py-16">

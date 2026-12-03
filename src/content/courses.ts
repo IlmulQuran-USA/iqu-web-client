@@ -142,6 +142,9 @@ const courseCopy: Record<CourseId, CourseContent> = {
         { title: "Revision", text: "Earlier portions are re-read regularly so fluency holds." },
       ],
     },
+    // The live page's "How will we support you?" (parity audit, 3 Dec 2026). Draft: COURSE-CONTENT.md §4
+    // did not list it; owner to confirm.
+    support: draft("Direct contact with the teacher, Q&A sessions and WhatsApp messaging, alongside the live classes."),
     certificate: { status: "live", value: true },
     nextStepId: "quran-hifz",
     teachers: {
@@ -201,6 +204,9 @@ const courseCopy: Record<CourseId, CourseContent> = {
       "The daily amount grows with the student’s ability.",
       "Teachers set homework revision between classes.",
     ]),
+    // The live page's "How will we support you?" (parity audit, 3 Dec 2026). Draft: COURSE-CONTENT.md §5
+    // did not list it; owner to confirm.
+    support: draft("Direct contact with the teacher, Q&A sessions and WhatsApp messaging, alongside the live classes."),
     certificate: { status: "live", value: true },
     teachers: { status: "live", ids: ["mawlana-mouinul-islam", "mawlana-nazrul-islam"] },
     // Owner, 20 Nov 2026: all four list memorization in their §10 profiles. Then Mufti
@@ -409,7 +415,11 @@ const programCopy: Record<ProgramId, CourseContent> = {
   "weekend-ilm-program": {
     id: "weekend-ilm-program",
     livePath: livePaths["weekend-ilm-program"],
-    meta: pending,
+    // The live page's own meta description (Rank Math), with CT for CST (every time carries its zone,
+    // program-timetable.ts). Parity audit, 3 Dec 2026.
+    meta: live(
+      "Free live weekend online classes giving children aged 5–12 essential Islamic knowledge: Quran, Duas, Wudu & Salah, and Islamic manners. Sat & Sun, 10–11 AM CT.",
+    ),
     overview: live(
       "Essential Islamic knowledge for children aged 5–12, in an engaging and structured way. In live online weekend classes, students learn Quran recitation with Tajweed, foundational beliefs (Aqeedah), Islamic manners (Akhlaq), basic Fiqh, and selected duas and surahs for daily life. Taught by qualified, caring teachers, the program helps children build a strong Islamic identity, deepen their connection to Allah and practice Islam confidently, in sha’ Allah.",
     ),

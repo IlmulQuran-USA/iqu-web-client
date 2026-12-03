@@ -265,8 +265,14 @@ export function scheduleOf(program: Program) {
         ]
       : null,
     // Live: "Evening homework support". The hours are pending (COURSE-CONTENT.md C5), so none are shown.
-    // Weekend: "one hour per session" (live).
-    extras: isSummer ? [{ label: "Homework", value: "Evening support" }] : [{ label: "Each session", value: "One hour" }],
+    // Weekend: "one hour per session" and "Small groups — every child is heard" (live /weekend-program/,
+    // parity audit, 3 Dec 2026).
+    extras: isSummer
+      ? [{ label: "Homework", value: "Evening support" }]
+      : [
+          { label: "Each session", value: "One hour" },
+          { label: "Class size", value: "Small groups, so every child is heard" },
+        ],
     onDate: season?.start,
     homeworkHours: shown(summerOpen.homeworkSupportHours),
   };
