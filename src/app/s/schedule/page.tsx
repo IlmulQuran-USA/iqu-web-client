@@ -11,15 +11,16 @@ import { monthLong } from "@/lib/family/billing";
 import { cn } from "@/lib/cn";
 import { joinOpensAt, previewJoinState } from "@/lib/family/join";
 import { nextClass } from "@/lib/family/learner";
-import { monthStats, ymdIn } from "@/lib/family/view";
+import { monthStats, weekOf, ymdIn } from "@/lib/family/view";
 
 /*
  * /s/schedule (spec §7D.3; plan §4.2): her classes, week or month, every
- * time in her own zone (named in the header). Coming up: each class with
- * its length, make-up classes marked, and Join on the next one when its
- * window opens. Recent: each class with its status and length (never the
- * Zoom minutes, owner answer 8) and "Report a problem". The month view is
- * the calendar of the six statuses. The view and the month live in the URL.
+ * time in her own zone (named in the header). The week view pages week by
+ * week, Monday to Sunday (W-STU-02.2; parity audit, 3 Dec 2026): each class
+ * with its length, make-up classes marked, Join on the next one when its
+ * window opens, and on a class that has ended its status and "Report a
+ * problem" (never the Zoom minutes, owner answer 8). The month view is the
+ * calendar of the six statuses. The view, the week and the month live in the URL.
  * "Request a reschedule" goes to our team as a message.
  */
 
@@ -41,8 +42,10 @@ export default async function SchedulePage({ searchParams }: PageProps<"/s/sched
   const monthView = sp.view === "month";
   const forced = previewJoinState(sp.join, ctx.preview);
   const next = nextClass(view.sessions, now.getTime());
-  const upcoming = view.sessions.filter((s) => s.state !== "ended" || s.id === next?.id);
-  const recent = view.sessions.filter((s) => s.state === "ended" && s.id !== next?.id).reverse();
+  const week = weekOf(sp.week, zone, now, view.sessions);
+  const weekClasses = [...week.inWeek].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const nextOnScreen = !!next && weekClasses.some((s) => s.id === next.id);
+  const ymdText = (ymd: string) => dateIn(new Date(`${ymd}T12:00:00Z`), "UTC");
   const course = learner.student.courseId ? courseById(learner.student.courseId).label : "Weekend Ilm Program";
 
   const months = [...new Set(view.sessions.map((s) => ymdIn(zone, new Date(s.startsAt)).slice(0, 7)))].sort();
@@ -66,7 +69,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/s/sched
       </Link>
     );
   };
-  const monthLink = (target: string | null, label: string, dir: "prev" | "next") => {
+  const pagerLink = (href: string | null, label: string, dir: "prev" | "next") => {
     const inner = (
       <>
         {dir === "prev" ? <ChevronLeft aria-hidden="true" strokeWidth={1.5} className="size-4" /> : null}
@@ -74,8 +77,8 @@ export default async function SchedulePage({ searchParams }: PageProps<"/s/sched
         {dir === "next" ? <ChevronRight aria-hidden="true" strokeWidth={1.5} className="size-4" /> : null}
       </>
     );
-    return target ? (
-      <ButtonLink href={`/s/schedule?view=month&month=${target}`} variant="ghost" className="gap-1">
+    return href ? (
+      <ButtonLink href={href} variant="ghost" className="gap-1">
         {inner}
       </ButtonLink>
     ) : (
@@ -111,8 +114,8 @@ export default async function SchedulePage({ searchParams }: PageProps<"/s/sched
             id="month"
             actions={
               <span className="flex items-center gap-1">
-                {monthLink(prev, "Earlier", "prev")}
-                {monthLink(after, "Later", "next")}
+                {pagerLink(prev && `/s/schedule?view=month&month=${prev}`, "Earlier", "prev")}
+                {pagerLink(after && `/s/schedule?view=month&month=${after}`, "Later", "next")}
               </span>
             }
           >
@@ -130,16 +133,40 @@ export default async function SchedulePage({ searchParams }: PageProps<"/s/sched
           </Section>
         ) : (
           <>
-            <Section title="Coming up" id="upcoming" actions={<span className="text-ui text-ink-muted">Times in {zoneName}</span>}>
-              {upcoming.length ? (
+            <Section
+              title={week.isThisWeek ? "This week" : `Week of ${ymdText(week.monday)}`}
+              id="week"
+              actions={
+                <span className="flex items-center gap-1">
+                  {pagerLink(week.prev && `/s/schedule?week=${week.prev}`, "Earlier", "prev")}
+                  {pagerLink(week.next && `/s/schedule?week=${week.next}`, "Later", "next")}
+                </span>
+              }
+            >
+              <p className="-mt-2 mb-3 text-ui text-ink-body">
+                {ymdText(week.monday)} to {ymdText(week.sunday)} · times in {zoneName}
+                {week.isThisWeek ? null : (
+                  <>
+                    {" · "}
+                    <Link href="/s/schedule" className="inline-flex min-h-11 items-center text-link underline decoration-1 underline-offset-2 hov:decoration-2">
+                      Back to this week
+                    </Link>
+                  </>
+                )}
+              </p>
+              {weekClasses.length ? (
                 <ul className="-my-3 divide-y divide-rule">
-                  {upcoming.map((s) => (
+                  {weekClasses.map((s) => (
                     <ClassRow
                       key={s.id}
                       s={s}
                       zone={zone}
                       action={
-                        s.id === next?.id ? (
+                        s.state === "ended" && s.id !== next?.id ? (
+                          <MoreLink href={`/s/messages/new?class=${s.id}`}>
+                            Report a problem<span className="sr-only"> with the class on {dateIn(new Date(s.startsAt), zone)}</span>
+                          </MoreLink>
+                        ) : s.id === next?.id ? (
                           <JoinClassButton
                             sessionId={s.id}
                             startsAt={s.startsAt}
@@ -158,32 +185,13 @@ export default async function SchedulePage({ searchParams }: PageProps<"/s/sched
                     />
                   ))}
                 </ul>
+              ) : week.isThisWeek ? (
+                <Empty action={<MoreLink href="/s/messages/new?topic=course">Message our team</MoreLink>}>No class is scheduled this week. If that’s not right, please let us know.</Empty>
               ) : (
-                <Empty action={<MoreLink href="/s/messages/new?topic=course">Message our team</MoreLink>}>No class is scheduled in the next two weeks. If that’s not right, please let us know.</Empty>
+                <Empty>No classes this week.</Empty>
               )}
             </Section>
-            {ctx.preview && next ? <JoinPreviewSwitch path="/s/schedule" current={forced} who="Students" /> : null}
-
-            <Section title="Recent classes" id="recent">
-              {recent.length ? (
-                <ul className="-my-3 divide-y divide-rule">
-                  {recent.map((s) => (
-                    <ClassRow
-                      key={s.id}
-                      s={s}
-                      zone={zone}
-                      action={
-                        <MoreLink href={`/s/messages/new?class=${s.id}`}>
-                          Report a problem<span className="sr-only"> with the class on {dateIn(new Date(s.startsAt), zone)}</span>
-                        </MoreLink>
-                      }
-                    />
-                  ))}
-                </ul>
-              ) : (
-                <Empty>Your first class shows here after it ends.</Empty>
-              )}
-            </Section>
+            {ctx.preview && nextOnScreen ? <JoinPreviewSwitch path="/s/schedule" current={forced} who="Students" /> : null}
           </>
         )}
       </div>

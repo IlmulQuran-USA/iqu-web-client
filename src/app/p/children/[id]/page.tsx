@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { courseById } from "@/content/pricing";
 import { familyContext, familyMeta, FamilyShell } from "@/components/family/context";
 import { Saved } from "@/components/family/fields";
-import { HW_LABEL, JuzGrid, Remarks, StatusLegend, Tracks } from "@/components/family/learning";
+import { HW_LABEL, JuzGrid, Remarks, StatusLegend, TajweedRubric, Tracks } from "@/components/family/learning";
 import { HomeworkForm } from "@/components/family/LearnerForms";
 import { JoinClassButton } from "@/components/family/JoinClassButton";
 import { AttachmentLine, ChildSwitcher, ClassRow, Empty, Fact, JoinPreviewSwitch, MoreLink, PreviewNote, Section } from "@/components/family/ui";
@@ -211,6 +211,11 @@ export default async function ChildPage({ params, searchParams }: PageProps<"/p/
                     <Tracks tracks={progress.tracks} />
                   </div>
                 </Section>
+                {progress.tajweed?.length ? (
+                  <Section title="Tajweed" id="tajweed">
+                    <TajweedRubric skills={progress.tajweed} />
+                  </Section>
+                ) : null}
                 <Section title="From the teacher" id="remarks">
                   {progress.remarks.length ? <Remarks remarks={progress.remarks} zone={zone} /> : <Empty>The teacher’s notes show here after classes.</Empty>}
                 </Section>

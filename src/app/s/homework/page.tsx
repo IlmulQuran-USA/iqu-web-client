@@ -6,7 +6,8 @@ import { AttachmentLine, Empty, MoreLink, PageHead, PreviewNote, Section } from 
 import { dateIn } from "@/components/portal/format";
 import { dayText } from "@/lib/family/billing";
 import { cn } from "@/lib/cn";
-import { homeworkWith, type HomeworkItem } from "@/lib/family/learner";
+import { homeworkWith, recentHomework, type HomeworkItem } from "@/lib/family/learner";
+import { ymdIn } from "@/lib/family/view";
 
 /*
  * /s/homework (spec §7D.3; plan §4.2): Due / Submitted / Reviewed (the tab
@@ -33,7 +34,8 @@ export default async function HomeworkPage({ searchParams }: PageProps<"/s/homew
   const { zone, data, learner } = ctx;
   const sp = await searchParams;
   const progress = await data.progress.forStudent(learner.student.id);
-  const all = homeworkWith(progress?.homework ?? [], learner.submissions);
+  // Handed-in and checked work: the last month only (W-STU-05.4).
+  const all = recentHomework(homeworkWith(progress?.homework ?? [], learner.submissions), ymdIn(zone, new Date()));
   const tab: Tab = TABS.some((t) => t.key === sp.tab) ? (sp.tab as Tab) : "due";
   const items = all.filter((h) => h.status === tab);
   const count = (k: Tab) => all.filter((h) => h.status === k).length;
@@ -72,8 +74,15 @@ export default async function HomeworkPage({ searchParams }: PageProps<"/s/homew
           </div>
         ) : null}
 
+        {tab !== "due" && items.length ? (
+          <div className="flex flex-wrap items-center gap-x-4">
+            <p className="text-ui text-ink-muted">Showing the last month.</p>
+            <MoreLink href="/s/reports">Older work: monthly reports</MoreLink>
+          </div>
+        ) : null}
+
         {items.length === 0 ? (
-          <Empty>{tab === "due" ? "Nothing to do right now. New homework shows here after class." : tab === "submitted" ? "Nothing handed in yet." : "Checked homework, with your teacher’s notes, shows here."}</Empty>
+          <Empty>{tab === "due" ? "Nothing to do right now. New homework shows here after class." : tab === "submitted" ? "Nothing handed in in the last month." : "Checked homework from the last month, with your teacher’s notes, shows here."}</Empty>
         ) : (
           <ul className="space-y-4">
             {items.map((h) => (

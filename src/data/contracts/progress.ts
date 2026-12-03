@@ -62,11 +62,17 @@ export type Certificate = {
 /** A step reached in the course (Batch 4, the milestone timeline): YYYY-MM-DD and what was reached. */
 export type Milestone = { on: string; title: string };
 
+/** The teacher's rating of one Tajweed skill (spec §7D.3 "Tajweed skills rubric with per-skill teacher ratings"). */
+export type TajweedRating = "learning" | "improving" | "strong";
+export type TajweedSkill = { skill: string; rating: TajweedRating; note: string | null };
+
 export type StudentProgress = {
   studentId: string;
   tracks: ProgressTrack[];
   /** Hifz only: Juz completed so far (1–30). */
   juzDone: number[] | null;
+  /** Quran-reading courses only (Noorani Qaidah, Nazirah, Hifz): the Tajweed rubric; null for the other courses. */
+  tajweed: TajweedSkill[] | null;
   remarks: Remark[];
   homework: Homework[];
   reports: MonthlyReport[];

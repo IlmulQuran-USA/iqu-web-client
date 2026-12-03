@@ -66,7 +66,7 @@ export function opFromForm(f: Form): OpBody | null {
     case "reg.delete":
       return { k, ref, typedName: str(f, "typedName") };
     case "reg.class":
-      return { k, ref, teacherId: str(f, "teacherId"), zoomUrl: str(f, "zoomUrl"), days: f.getAll("days").map(String), time: str(f, "time") };
+      return { k, ref, teacherId: str(f, "teacherId"), zoomUrl: str(f, "zoomUrl"), host: str(f, "host"), days: f.getAll("days").map(String), time: str(f, "time") };
     case "fam.link":
       return { k, familyId, channel: str(f, "channel") === "whatsapp" ? "whatsapp" : "email" };
     case "fam.reset":

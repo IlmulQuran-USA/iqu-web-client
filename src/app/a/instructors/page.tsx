@@ -16,8 +16,6 @@ import { courseById } from "@/content/pricing";
 export const instant = false;
 export const metadata = adminMeta("Instructors", "/a/instructors");
 
-const ACCOUNTS = ["classroom-1", "classroom-2", "classroom-3", "classroom-4"];
-
 export default async function InstructorsPage() {
   const ctx = await adminContext("/a/instructors");
   const s = ctx.snap;
@@ -75,9 +73,9 @@ export default async function InstructorsPage() {
                           <option value="" disabled>
                             Choose an account
                           </option>
-                          {ACCOUNTS.map((a) => (
-                            <option key={a} value={a}>
-                              {a}
+                          {s.zoomAccounts.map((a) => (
+                            <option key={a.id} value={a.id}>
+                              {a.id}
                             </option>
                           ))}
                         </select>

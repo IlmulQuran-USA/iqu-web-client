@@ -1,6 +1,6 @@
 import { courseById } from "@/content/pricing";
 import { learnerContext, learnerMeta, FamilyShell } from "@/components/family/context";
-import { JuzGrid, Remarks, Tracks } from "@/components/family/learning";
+import { JuzGrid, Remarks, TajweedRubric, Tracks } from "@/components/family/learning";
 import { Empty, MoreLink, PageHead, PreviewNote, Section } from "@/components/family/ui";
 import { dayText } from "@/lib/family/billing";
 
@@ -44,6 +44,12 @@ export default async function ProgressPage() {
                     {hifz ? <JuzGrid done={progress.juzDone ?? []} current={current} /> : null}
                     <Tracks tracks={progress.tracks} />
                   </div>
+                </Section>
+              ) : null}
+
+              {progress.tajweed?.length ? (
+                <Section title="Tajweed" id="tajweed">
+                  <TajweedRubric skills={progress.tajweed} />
                 </Section>
               ) : null}
 

@@ -1,7 +1,7 @@
 import type { Thread } from "./admin.ts";
 import type { BillingAccount } from "./billing.ts";
 import type { Family, Student, Teacher } from "./people.ts";
-import type { ClassSession } from "./schedule.ts";
+import type { AttendanceStatus, ClassSession } from "./schedule.ts";
 
 /*
  * The family's own view (portal Batch 3; spec §7D.4). Everything a parent
@@ -71,8 +71,20 @@ export type WeekConfirmation = {
   /** Monday of that week, YYYY-MM-DD, in the family's zone. */
   from: string;
   to: string;
-  /** Per child: classes scheduled, held, and the class length (never the Zoom minutes; owner answer 8). */
-  classes: { studentId: string; firstName: string; held: number; scheduled: number; classLength: number }[];
+  /** The family's time zone, for the per-class rows. */
+  zone: string;
+  /**
+   * Per child: classes scheduled, held, and the class length, and each class with its start and its status
+   * (W-PAR-03.2; parity audit, 3 Dec 2026). Never the Zoom minutes (owner answer 8).
+   */
+  classes: {
+    studentId: string;
+    firstName: string;
+    held: number;
+    scheduled: number;
+    classLength: number;
+    sessions: { id: string; startsAt: string; status: AttendanceStatus | null }[];
+  }[];
   answer: { at: string; ok: boolean; comment: string | null } | null;
 };
 

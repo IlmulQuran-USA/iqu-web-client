@@ -1,6 +1,7 @@
 import { courseById } from "../../content/pricing.ts";
 import { homeHero } from "../../content/home-hero.ts";
 import { couponCode, rand6 } from "../../lib/admin/coupons.ts";
+import { ABSENCES_IN_A_ROW, absencesInARow } from "../../lib/family/view.ts";
 import type { FamilyProfile, WeekConfirmation } from "../contracts/family.ts";
 import type {
   AdminSnapshot,
@@ -47,6 +48,9 @@ const LEVELS_BY_COURSE: Record<string, string> = {
 export const levelFor = (courseId: string | null): string | null => (courseId ? (LEVELS_BY_COURSE[courseId] ?? null) : null);
 const ORIGINS = ["Bangladesh", "Pakistan", "India", "Egypt", "Somalia", "United States", "Canada", "Syria"];
 const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+/** The sample Zoom pool, and the account a linked teacher's classes run on. */
+const ZOOM_POOL = ["classroom-1", "classroom-2", "classroom-3", "classroom-4"];
+const zoomAccountOf = (t: { id: string; zoomLinked: boolean } | undefined) => (t?.zoomLinked ? ZOOM_POOL[hash(t.id) % 3] : null);
 
 
 export function buildAdmin(d: Dataset, now: Date): AdminSnapshot {
@@ -130,7 +134,7 @@ export function buildAdmin(d: Dataset, now: Date): AdminSnapshot {
         : null,
       classSetup:
         s && s.teacherId && s.status === "active"
-          ? { teacherId: s.teacherId, zoomUrl: `https://zoom.us/j/9${String(hash(s.id)).padStart(9, "0").slice(0, 9)}`, meetingId: `9${String(hash(s.id)).padStart(9, "0").slice(0, 9)}`, days: (s ? [1, 2, 3, 4, 5].slice(0, s.daysPerWeek) : []).map((n) => WEEKDAY_NAMES[n]), time: "16:15", zone: ANCHOR_ZONE }
+          ? { teacherId: s.teacherId, zoomUrl: `https://zoom.us/j/9${String(hash(s.id)).padStart(9, "0").slice(0, 9)}`, meetingId: `9${String(hash(s.id)).padStart(9, "0").slice(0, 9)}`, host: zoomAccountOf(d.teachers.find((t) => t.id === s.teacherId)), days: (s ? [1, 2, 3, 4, 5].slice(0, s.daysPerWeek) : []).map((n) => WEEKDAY_NAMES[n]), time: "16:15", zone: ANCHOR_ZONE }
           : null,
     };
     return record;
@@ -370,11 +374,13 @@ export function buildAdmin(d: Dataset, now: Date): AdminSnapshot {
     if (s.status === "teacher-no-show") flags.push({ id: `fl-${s.id}`, kind: "no_show", title: "Teacher no-show", who, at: s.startsAt, action: "Review", resolved: s.studentId === "s-yusuf" });
     if (s.status === "class-not-held") flags.push({ id: `fl-${s.id}`, kind: "not_held", title: "Class not held", who, at: s.startsAt, action: "Review", resolved: false });
   }
-  // Three absences in a row.
+  // Absences in a row: the same rule the parent sees in "Needs your attention" (src/lib/family/view.ts).
   for (const st of d.students) {
-    const mine = d.sessions.filter((s) => s.studentId === st.id && s.state === "ended").slice(-3);
-    if (mine.length === 3 && mine.every((s) => s.status === "student-absent")) {
-      flags.push({ id: `fl-abs-${st.id}`, kind: "absences", title: "3 absences in a row", who: `${st.firstName} ${st.lastName}`, at: mine[2].startsAt, action: "Call parent", resolved: false });
+    const mine = d.sessions.filter((s) => s.studentId === st.id);
+    const run = absencesInARow(mine);
+    if (run >= ABSENCES_IN_A_ROW) {
+      const last = mine.filter((s) => s.status === "student-absent").at(-1)!;
+      flags.push({ id: `fl-abs-${st.id}`, kind: "absences", title: `${run} absences in a row`, who: `${st.firstName} ${st.lastName}`, at: last.startsAt, action: "Call parent", resolved: false });
     }
   }
   if (!flags.some((f) => f.kind === "absences")) {
@@ -424,12 +430,19 @@ export function buildAdmin(d: Dataset, now: Date): AdminSnapshot {
       const classes = kids
         .map((k) => {
           const mine = d.sessions.filter((x) => x.studentId === k.id && x.startsAt.slice(0, 10) >= from && x.startsAt.slice(0, 10) <= to && x.state === "ended");
-          return { studentId: k.id, firstName: k.firstName, scheduled: mine.length, held: mine.filter((x) => x.status === "present" || x.status === "partial" || x.status === "technical-issue").length, classLength: k.minutes };
+          return {
+            studentId: k.id,
+            firstName: k.firstName,
+            scheduled: mine.length,
+            held: mine.filter((x) => x.status === "present" || x.status === "partial" || x.status === "technical-issue").length,
+            classLength: k.minutes,
+            sessions: mine.map((x) => ({ id: x.id, startsAt: x.startsAt, status: x.status })),
+          };
         })
         .filter((c) => c.scheduled > 0);
       if (!classes.length) continue;
       const answered = back === 2 || (f.id !== "f-siddiqui" && hash(`wk-${f.id}`) % 3 !== 0);
-      confirmations.push({ week: isoWeek(from), familyId: f.id, from, to, classes, answer: answered ? { at: at(addDays(to, 1), "20:15"), ok: hash(`wka-${f.id}`) % 9 !== 0, comment: null } : null });
+      confirmations.push({ week: isoWeek(from), familyId: f.id, zone: f.zone, from, to, classes, answer: answered ? { at: at(addDays(to, 1), "20:15"), ok: hash(`wka-${f.id}`) % 9 !== 0, comment: null } : null });
     }
   }
 
@@ -439,7 +452,9 @@ export function buildAdmin(d: Dataset, now: Date): AdminSnapshot {
     registrations,
     families: d.families,
     students: d.students,
-    teachers: d.teachers.map((t) => ({ ...t, zoomAccount: t.zoomLinked ? `classroom-${(hash(t.id) % 3) + 1}` : null })),
+    teachers: d.teachers.map((t) => ({ ...t, zoomAccount: zoomAccountOf(t) })),
+    // The pool (sample): three licensed classroom accounts and one basic; none connected until the Zoom API is.
+    zoomAccounts: ZOOM_POOL.map((id) => ({ id, licensed: id !== "classroom-4", connected: false })),
     billing: d.billing,
     familyAdmin,
     coupons,

@@ -514,3 +514,13 @@ test("the next class is the first one whose Join window has not closed", () => {
   );
   assert.equal(nextRow(rows, new Date("2026-12-02T17:11:00Z").getTime()), null);
 });
+
+test("roster attendance: only classes held for the student count; present, partial and a technical issue are attended", async () => {
+  const { attendanceShare } = await import("./roster.ts");
+  const c = (state: string, status: string | null) => ({ state, status }) as never;
+  assert.deepEqual(
+    attendanceShare([c("ended", "present"), c("ended", "student-absent"), c("ended", "teacher-no-show"), c("ended", "class-not-held"), c("ended", "technical-issue"), c("upcoming", null)]),
+    { held: 3, attended: 2, percent: 67 },
+  );
+  assert.deepEqual(attendanceShare([c("upcoming", null)]), { held: 0, attended: 0, percent: null });
+});

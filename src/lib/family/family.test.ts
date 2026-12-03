@@ -238,3 +238,42 @@ test("the sibling pre-fill fits /enroll's draft, and that family's email goes to
   assert.notEqual(asSibling.status === "ok" && asSibling.href, asNew.status === "ok" && asNew.href, "a sibling takes another route than a new family");
   assert.match(asSibling.status === "ok" ? asSibling.href : "", /review/);
 });
+
+test("weekOf: Monday to Sunday in the learner's zone; the pager stops where the classes stop", async () => {
+  const { weekOf } = await import("./view.ts");
+  const at = (iso: string, id: string) =>
+    ({ id, studentId: "s", teacherId: "t", courseId: null, startsAt: iso, minutes: 30, kind: "regular", state: "ended", status: "present" }) as never;
+  // Thu 3 Dec 2026, 02:00 UTC is still Wed 2 Dec in Chicago.
+  const now = new Date("2026-12-03T02:00:00Z");
+  const sessions = [at("2026-11-24T16:00:00Z", "a"), at("2026-12-01T16:00:00Z", "b"), at("2026-12-07T05:30:00Z", "c")];
+  const w = weekOf(undefined, "America/Chicago", now, sessions);
+  assert.equal(w.monday, "2026-11-30");
+  assert.equal(w.sunday, "2026-12-06");
+  assert.ok(w.isThisWeek);
+  // "c" is 7 Dec 05:30 UTC = Sun 6 Dec 11:30 PM in Chicago: inside this week.
+  assert.deepEqual(w.inWeek.map((s: { id: string }) => s.id), ["b", "c"]);
+  assert.equal(w.prev, "2026-11-23");
+  assert.equal(w.next, null);
+  const back = weekOf("2026-11-26", "America/Chicago", now, sessions);
+  assert.equal(back.monday, "2026-11-23");
+  assert.equal(back.isThisWeek, false);
+  assert.equal(back.prev, null);
+  assert.equal(weekOf("2026-02-30", "America/Chicago", now, sessions).monday, "2026-11-30");
+});
+
+test("absences in a row: only held classes count, back from the latest; three or more reach the parent", async () => {
+  const { absencesInARow, attentionItems } = await import("./view.ts");
+  const s = (day: number, status: string, id = `x${day}`) =>
+    ({ id, studentId: "c1", teacherId: "t", courseId: null, startsAt: `2026-11-${String(day).padStart(2, "0")}T16:00:00Z`, minutes: 30, kind: "regular", state: "ended", status }) as never;
+  // A teacher no-show in the middle is not the child's, so the run goes on past it.
+  const run = [s(20, "present"), s(22, "student-absent"), s(24, "teacher-no-show"), s(25, "student-absent"), s(27, "student-absent")];
+  assert.equal(absencesInARow(run), 3);
+  assert.equal(absencesInARow([...run, s(29, "present")]), 0);
+  assert.equal(absencesInARow([s(20, "student-absent"), s(22, "student-absent")]), 2);
+  const view = { children: [{ id: "c1", firstName: "Yusuf" }], sessions: run, confirmations: [], notices: [] } as never;
+  const fmt = { day: (iso: string) => iso.slice(0, 10), time: () => "4:00 PM CT" };
+  const items = attentionItems(view, new Date("2026-11-28T00:00:00Z"), "America/Chicago", fmt);
+  assert.equal(items[0].id, "absences-c1");
+  assert.match(items[0].text, /^Yusuf missed the last 3 classes in a row\./);
+  assert.equal(items[0].href, "/p/messages/new?child=c1");
+});

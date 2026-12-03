@@ -64,11 +64,27 @@ export function rangeOf(s: AdminSnapshot, p: Params): { from: string; to: string
   return { from: `${today.slice(0, 7)}-01`, to: today, label: "this month" };
 }
 
-export type ReportRow = { id: string; name: string; classes: number; attended: number; missed: number; minutes: number; percent: number | string; noShows: number; overlapPercent: number | string };
+export type ReportRow = {
+  id: string;
+  name: string;
+  classes: number;
+  attended: number;
+  missed: number;
+  minutes: number;
+  percent: number | string;
+  noShows: number;
+  overlapPercent: number | string;
+  /** Weeks a parent answered "something was wrong" that include this row's classes (W-ADM-10.1). */
+  disputes: number;
+};
 
 function report(s: AdminSnapshot, p: Params, by: "studentId" | "teacherId", nameOf: (id: string) => string): ReportRow[] {
   const r = rangeOf(s, p);
   const ended = s.sessions.filter((x) => x.state === "ended" && x.startsAt.slice(0, 10) >= r.from && x.startsAt.slice(0, 10) <= r.to);
+  // Parent disputes (spec §7D.6; parity audit, 3 Dec 2026): a weekly confirmation answered "not right", in the period.
+  const sessionOwner = new Map(s.sessions.map((x) => [x.id, x[by]]));
+  const disputed = s.confirmations.filter((c) => c.answer && !c.answer.ok && c.to >= r.from && c.from <= r.to);
+  const disputesOf = (id: string) => disputed.filter((c) => c.classes.some((k) => k.sessions.some((x) => sessionOwner.get(x.id) === id))).length;
   return [...new Set(ended.map((x) => x[by]))].map((id) => {
     const mine = ended.filter((x) => x[by] === id);
     const attended = mine.filter((x) => x.status === "present" || x.status === "partial" || x.status === "technical-issue").length;
@@ -85,6 +101,7 @@ function report(s: AdminSnapshot, p: Params, by: "studentId" | "teacherId", name
       percent: counted ? Math.round((attended / counted) * 100) : "",
       noShows: mine.filter((x) => x.status === "teacher-no-show").length,
       overlapPercent: scheduled ? Math.round((minutes / scheduled) * 100) : "",
+      disputes: disputesOf(id),
     };
   });
 }
@@ -135,6 +152,7 @@ export const teacherReportTable: TableDef<ReportRow> = {
     { key: "classes", label: "Classes", value: (x) => x.classes, sortable: true, numeric: true },
     { key: "noShows", label: "No-shows", value: (x) => x.noShows, sortable: true, numeric: true },
     { key: "overlap", label: "Average overlap %", value: (x) => x.overlapPercent, sortable: true, numeric: true },
+    { key: "disputes", label: "Parent disputes", value: (x) => x.disputes, sortable: true, numeric: true },
   ],
   defaultSort: { key: "minutes", dir: "desc" },
 };

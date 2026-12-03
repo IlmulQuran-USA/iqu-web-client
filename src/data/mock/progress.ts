@@ -1,5 +1,5 @@
 import type { ClassSession } from "../contracts/schedule.ts";
-import type { Homework, MonthlyReport, ProgressRepo, ProgressTrack, Remark, StudentProgress } from "../contracts/progress.ts";
+import type { Homework, MonthlyReport, ProgressRepo, ProgressTrack, Remark, StudentProgress, TajweedRating, TajweedSkill } from "../contracts/progress.ts";
 import type { Student, Teacher } from "../contracts/people.ts";
 import { addDays, type Dataset } from "./build.ts";
 import { hash, pick, rng } from "./seed.ts";
@@ -33,13 +33,39 @@ const QAIDAH = [
   { label: "Lesson", current: "Lesson 4 of 17 · Harakat", percent: 22, note: "Learning Fatha, Kasra and Damma." },
 ];
 
+/**
+ * The Tajweed rubric (spec §7D.3; parity audit W-STU-04.4, 3 Dec 2026): the wireframe's three skills, rated by the
+ * teacher, for the Quran-reading courses only. Sample data, like the rest of this file.
+ */
+const READING_COURSES = new Set(["noorani-qaidah", "quran-nazirah", "quran-hifz"]);
+const TAJWEED_SKILLS = ["Makharij (where each letter is pronounced)", "Ghunnah (the nasal sound)", "Madd (lengthening)"];
+const RATINGS: TajweedRating[] = ["learning", "improving", "strong"];
+
+function tajweedFor(s: Student): TajweedSkill[] | null {
+  if (!s.courseId || !READING_COURSES.has(s.courseId)) return null;
+  if (s.id === "s-yusuf")
+    return [
+      { skill: TAJWEED_SKILLS[0], rating: "strong", note: null },
+      { skill: TAJWEED_SKILLS[1], rating: "improving", note: "Hold it for its full length." },
+      { skill: TAJWEED_SKILLS[2], rating: "strong", note: null },
+    ];
+  if (s.id === "s-maryam")
+    return [
+      { skill: TAJWEED_SKILLS[0], rating: "improving", note: "The throat letters are clear now." },
+      { skill: TAJWEED_SKILLS[1], rating: "learning", note: null },
+      { skill: TAJWEED_SKILLS[2], rating: "learning", note: null },
+    ];
+  const r = rng(hash(`tajweed-${s.id}`));
+  return TAJWEED_SKILLS.map((skill) => ({ skill, rating: pick(r, RATINGS), note: null }));
+}
+
 function tracksFor(s: Student): { tracks: ProgressTrack[]; juzDone: number[] | null } {
   const r = rng(hash(`progress-${s.id}`));
   if (s.id === "s-yusuf") return { tracks: HIFZ.tracks, juzDone: HIFZ.juzDone };
   if (s.id === "s-maryam") return { tracks: [QAIDAH[0]], juzDone: null };
   switch (s.courseId) {
     case "quran-hifz":
-      return { tracks: [{ label: "Sabaq", current: "Juz 30 · Al-Mulk 67:13–18", percent: 30, note: null }, { label: "Sabqi", current: "Al-Mulk 67:1–12", percent: null, note: null }, { label: "Manzil", current: "Juz 30: An-Naba to Al-Inshiqaq", percent: null, note: null }], juzDone: [] };
+      return { tracks: [{ label: "Sabaq", current: "Juz 29 · Al-Mulk 67:13–18", percent: 30, note: null }, { label: "Sabqi", current: "Al-Mulk 67:1–12", percent: null, note: null }, { label: "Manzil", current: "Juz 30: An-Naba to Al-Inshiqaq", percent: null, note: null }], juzDone: [] };
     case "quran-nazirah":
       return { tracks: pick(r, NAZIRAH), juzDone: null };
     case "noorani-qaidah":
@@ -155,7 +181,7 @@ export function buildProgress(d: Dataset, studentId: string): StudentProgress | 
     });
   }
   const { milestones, certificates } = s.id === "s-farhana" ? farhanaExtras(d.anchor, teacherName) : { milestones: [], certificates: [] };
-  return { studentId: s.id, tracks, juzDone, remarks, homework, reports, milestones, certificates };
+  return { studentId: s.id, tracks, juzDone, tajweed: tajweedFor(s), remarks, homework, reports, milestones, certificates };
 }
 
 /** Farhana's milestones and certificates (Batch 4; the plan's student account: one earned certificate, two locked). */

@@ -39,7 +39,7 @@ export type OpBody =
   | { k: "reg.family"; ref: string; familyId: string; reason: string }
   | { k: "reg.archive"; ref: string; archived: boolean }
   | { k: "reg.delete"; ref: string; typedName: string }
-  | { k: "reg.class"; ref: string; teacherId: string; zoomUrl: string; days: string[]; time: string }
+  | { k: "reg.class"; ref: string; teacherId: string; zoomUrl: string; host: string; days: string[]; time: string }
   | { k: "fam.link"; familyId: string; channel: "email" | "whatsapp" }
   | { k: "fam.reset"; familyId: string }
   | { k: "fam.sync"; familyId: string }
@@ -239,6 +239,7 @@ export function validateOp(op: OpBody, s: AdminSnapshot, actor: Actor): string |
       if (!s.teachers.some((t) => t.id === op.teacherId)) return "Choose a teacher.";
       if (!/^https:\/\/([a-z0-9-]+\.)?zoom\.us\/[^\s]+$/i.test(op.zoomUrl)) return "Paste the Zoom meeting link (https://…zoom.us/…).";
       if (!op.days.length) return "Choose the class days.";
+      if (op.host && !s.zoomAccounts.some((a) => a.id === op.host)) return "Choose a Zoom host account from the pool.";
       return /^\d{2}:\d{2}$/.test(op.time) ? null : "Choose the class time.";
     case "fam.link":
     case "fam.reset":
@@ -336,7 +337,7 @@ export function validateOp(op: OpBody, s: AdminSnapshot, actor: Actor): string |
       return null;
     }
     case "teacher.zoom":
-      return s.teachers.some((t) => t.id === op.teacherId) && op.account.trim() ? null : "Choose a teacher and a Zoom account.";
+      return s.teachers.some((t) => t.id === op.teacherId) && s.zoomAccounts.some((a) => a.id === op.account) ? null : "Choose a teacher and a Zoom account from the pool.";
     case "app.status":
       if (!s.applications.some((a) => a.id === op.target)) return "That application no longer exists.";
       return ["new", "contacted", "closed"].includes(op.status) ? null : "Choose a status.";
@@ -512,8 +513,8 @@ function applyAdminOp(s: AdminSnapshot, op: OpBody & { id: string; at: string; a
       s.registrations = s.registrations.filter((x) => x.reference !== op.ref);
       return;
     case "reg.class":
-      audit(s, op, "registration", op.ref, r!.classSetup ? "class set up" : null, `teacher ${op.teacherId} · ${op.days.join(", ")} ${op.time} CT`);
-      r!.classSetup = { teacherId: op.teacherId, zoomUrl: op.zoomUrl, meetingId: op.zoomUrl.match(/\/j\/(\d+)/)?.[1] ?? null, days: op.days, time: op.time, zone: "America/Chicago" };
+      audit(s, op, "registration", op.ref, r!.classSetup ? "class set up" : null, `teacher ${op.teacherId} · ${op.days.join(", ")} ${op.time} CT · host ${op.host || "not chosen"}`);
+      r!.classSetup = { teacherId: op.teacherId, zoomUrl: op.zoomUrl, meetingId: op.zoomUrl.match(/\/j\/(\d+)/)?.[1] ?? null, host: op.host || null, days: op.days, time: op.time, zone: "America/Chicago" };
       if (r!.status !== "enrolled") r!.status = "enrolled";
       return;
     case "fam.link": {

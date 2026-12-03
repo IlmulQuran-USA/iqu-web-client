@@ -2,7 +2,8 @@ import { AttendanceStatusDot, attendanceLabel } from "@/components/portal/Attend
 import { dateIn } from "@/components/portal/format";
 import { ATTENDANCE_STATUSES, type AttendanceStatus } from "@/data/contracts/schedule";
 import type { FamilySession } from "@/data/contracts/family";
-import type { Homework, ProgressTrack, Remark } from "@/data/contracts/progress";
+import type { Homework, ProgressTrack, Remark, TajweedRating, TajweedSkill } from "@/data/contracts/progress";
+import { juzRange } from "@/content/juz";
 import { dayText } from "@/lib/family/billing";
 import { cn } from "@/lib/cn";
 
@@ -51,6 +52,8 @@ export function JuzGrid({ done, current }: { done: number[]; current: number | n
           </>
         ) : null}
       </p>
+      {/* W-STU-04.3 (parity audit, 3 Dec 2026): what the juz covers, the surah range only until the progress source is decided. */}
+      {current && juzRange(current) ? <p className="mt-1 text-ui text-ink-muted">{juzRange(current)}</p> : null}
       <ol aria-label="Juz memorised" className="mt-3 grid grid-cols-10 gap-1">
         {Array.from({ length: 30 }, (_, i) => i + 1).map((n) => {
           const isDone = set.has(n);
@@ -64,7 +67,10 @@ export function JuzGrid({ done, current }: { done: number[]; current: number | n
               )}
             >
               {n}
-              <span className="sr-only">{isDone ? ", memorised" : isCurrent ? ", in progress" : ""}</span>
+              <span className="sr-only">
+                {isDone ? ", memorised" : isCurrent ? ", in progress" : ""}
+                {isDone || isCurrent ? `: ${juzRange(n)}` : ""}
+              </span>
             </li>
           );
         })}
@@ -78,6 +84,43 @@ export function JuzGrid({ done, current }: { done: number[]; current: number | n
         </span>
       </p>
     </div>
+  );
+}
+
+const RATING: Record<TajweedRating, { label: string; steps: number }> = {
+  learning: { label: "Still learning", steps: 1 },
+  improving: { label: "Improving", steps: 2 },
+  strong: { label: "Strong", steps: 3 },
+};
+
+/**
+ * The Tajweed rubric (spec §7D.3: per-skill teacher ratings; W-STU-04.4, parity audit 3 Dec 2026), for the
+ * Quran-reading courses. Each rating is its words plus a quiet three-step bar in ink (no status colour: a rating is
+ * not a status). Source pending, like all progress.
+ */
+export function TajweedRubric({ skills }: { skills: TajweedSkill[] }) {
+  return (
+    <dl className="divide-y divide-rule">
+      {skills.map((s) => {
+        const r = RATING[s.rating];
+        return (
+          <div key={s.skill} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 py-3 first:pt-0 last:pb-0">
+            <dt className="min-w-0 text-body text-ink">
+              {s.skill}
+              {s.note ? <span className="mt-0.5 block text-ui text-ink-muted">{s.note}</span> : null}
+            </dt>
+            <dd className="flex min-h-7 items-center gap-2 text-ui font-medium whitespace-nowrap text-ink">
+              <span aria-hidden="true" className="flex gap-0.5">
+                {[1, 2, 3].map((n) => (
+                  <span key={n} className={cn("h-1.5 w-4 rounded-pill", n <= r.steps ? "bg-ink" : "bg-rule")} />
+                ))}
+              </span>
+              {r.label}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
   );
 }
 

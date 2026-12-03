@@ -156,6 +156,16 @@ export function ScholarshipCard({ name, course, fund, compact = false, self = fa
           {compact ? "." : self ? ", and nothing about this changes your place or your classes." : ", and nothing about this changes your child’s place or classes."}
         </p>
         {compact ? null : <p className="mt-2 text-ui text-ink-muted">Generous donors make this possible. If your situation changes, just let us know.</p>}
+        {/* W-STU-08.2a: a Zakat scholarship links to how the fund works (parity audit, 3 Dec 2026). */}
+        {!compact && fund === "zakat" ? (
+          <Link
+            href="/donate#zakat"
+            className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-ui font-medium text-link underline decoration-1 underline-offset-2 hov:decoration-2"
+          >
+            How the Zakat fund works
+            <ArrowRight aria-hidden="true" strokeWidth={1.5} className="size-4" />
+          </Link>
+        ) : null}
       </div>
     </div>
   );

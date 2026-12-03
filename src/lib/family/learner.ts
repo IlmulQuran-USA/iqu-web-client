@@ -24,5 +24,17 @@ export function homeworkWith(items: Homework[], submissions: HomeworkSubmission[
     .sort((a, b) => b.due.localeCompare(a.due));
 }
 
+/** How far back handed-in and checked homework is listed (W-STU-05.4; plan §4.2: "history = past one month"). */
+export const HOMEWORK_HISTORY_DAYS = 31;
+
+/**
+ * Homework still to do, whatever its date, and handed-in or checked homework due in the last month (today is
+ * YYYY-MM-DD in her zone). Older work drops out of the lists; it stays in the monthly reports.
+ */
+export function recentHomework<T extends Pick<Homework, "due" | "status">>(items: T[], today: string): T[] {
+  const from = new Date(Date.parse(`${today}T00:00:00Z`) - HOMEWORK_HISTORY_DAYS * 86_400_000).toISOString().slice(0, 10);
+  return items.filter((h) => h.status === "due" || h.due >= from);
+}
+
 /** Classes she attended (present, partial or a technical issue) in the data she can see. */
 export const classesCompleted = (sessions: FamilySession[]) => sessions.filter(attended).length;

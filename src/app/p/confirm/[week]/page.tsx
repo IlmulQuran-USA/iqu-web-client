@@ -6,7 +6,9 @@ import { ConfirmWeekForm } from "@/components/family/ConfirmWeekForm";
 import { familyContext, familyMeta, FamilyShell } from "@/components/family/context";
 import { Saved } from "@/components/family/fields";
 import { MoreLink } from "@/components/family/ui";
+import { AttendanceStatusBadge } from "@/components/portal/AttendanceStatusBadge";
 import { AuthLayout, PreviewLabel } from "@/components/portal/AuthLayout";
+import { shortDayIn, timeWithZone } from "@/components/portal/format";
 import { ButtonLink } from "@/components/ui/Button";
 import { getData } from "@/data";
 import type { WeekConfirmation } from "@/data/contracts/family";
@@ -43,11 +45,24 @@ function Summary({ c }: { c: WeekConfirmation }) {
       </p>
       <ul className="mt-3 divide-y divide-rule">
         {c.classes.map((k) => (
-          <li key={k.studentId} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2 first:pt-0 last:pb-0">
-            <span className="font-medium text-ink">{k.firstName}</span>
-            <span className="text-ui text-ink-body tabular-nums">
-              {k.held} of {k.scheduled} {k.scheduled === 1 ? "class" : "classes"} held · {k.classLength} min each
-            </span>
+          <li key={k.studentId} className="py-3 first:pt-0 last:pb-0">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <span className="font-medium text-ink">{k.firstName}</span>
+              <span className="text-ui text-ink-body tabular-nums">
+                {k.held} of {k.scheduled} {k.scheduled === 1 ? "class" : "classes"} attended · {k.classLength} min each
+              </span>
+            </div>
+            {/* Each class, its day and time in the family's zone, and its status (W-PAR-03.2). */}
+            <ul aria-label={`${k.firstName}’s classes this week`} className="mt-2 space-y-1.5">
+              {k.sessions.map((s) => (
+                <li key={s.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-ui text-ink-body">
+                  <span className="tabular-nums">
+                    {shortDayIn(new Date(s.startsAt), c.zone)}, {timeWithZone(new Date(s.startsAt), c.zone)}
+                  </span>
+                  {s.status ? <AttendanceStatusBadge status={s.status} /> : <span className="text-ink-muted">Being checked</span>}
+                </li>
+              ))}
+            </ul>
           </li>
         ))}
       </ul>

@@ -8,13 +8,17 @@ import {
 } from "@/components/teacher/context";
 import { courseLabel, TFact } from "@/components/teacher/ui";
 import type { TeacherClass, TeacherStudent } from "@/data/contracts";
+import type { ProgressTrack } from "@/data/contracts/progress";
+import { attendanceShare } from "@/lib/teacher/roster";
 import { weeklyPattern, type WeeklySlot } from "@/lib/teacher/schedule";
 
 /*
  * /t/students: the students this teacher teaches, and nobody else (spec
  * §7D.5 Classes + Roster, as reduced by owner answer 6). For each: course,
  * level, class length, days a week and the weekly class times (Dhaka, with
- * the student's own time beside it). No fees, billing, help with fees,
+ * the student's own time beside it), attendance over the last four weeks
+ * and what the student is on now (W-TCH-04.1; parity audit, 3 Dec 2026;
+ * progress is sample data until its source is decided). No fees, billing, help with fees,
  * family or contact details: the teacher's slice has none
  * (src/data/contracts/teaching.ts). A Weekend group is shown as one class
  * with its students.
@@ -31,9 +35,10 @@ export const metadata = teacherMeta(
 export default async function TeacherStudentsPage() {
   const ctx = await teacherContext("/t/students");
   const now = new Date();
+  // The last four weeks (attendance) and the next two (class times).
   const view = await ctx.data.teaching.view(
     ctx.teacherId,
-    now,
+    new Date(now.getTime() - 28 * 86_400_000),
     new Date(now.getTime() + 14 * 86_400_000),
   );
   if (!view) return null;
@@ -41,8 +46,19 @@ export default async function TeacherStudentsPage() {
   const groups = new Map<string, TeacherStudent[]>();
   for (const s of view.students)
     if (s.group) groups.set(s.group, [...(groups.get(s.group) ?? []), s]);
+  const nowIso = now.toISOString();
   const classesOf = (id: string) =>
     view.classes.filter((c) => c.studentId === id);
+  const comingOf = (id: string) =>
+    classesOf(id).filter((c) => c.startsAt >= nowIso);
+  const progress = new Map(
+    await Promise.all(
+      monthly.map(
+        async (s) =>
+          [s.id, await ctx.data.progress.forStudent(s.id)] as const,
+      ),
+    ),
+  );
 
   return (
     <TeacherShell ctx={ctx} title="Students" current="/t/students">
@@ -79,7 +95,9 @@ export default async function TeacherStudentsPage() {
                 >
                   <StudentCard
                     s={s}
-                    slots={weeklyPattern(classesOf(s.id), s.zone)}
+                    slots={weeklyPattern(comingOf(s.id), s.zone)}
+                    attendance={attendanceShare(classesOf(s.id))}
+                    nowOn={progress.get(s.id)?.tracks[0] ?? null}
                     at={now}
                   />
                 </li>
@@ -96,8 +114,10 @@ export default async function TeacherStudentsPage() {
           >
             <GroupCard
               members={members}
-              classes={view.classes.filter((c) =>
-                members.some((m) => m.id === c.studentId),
+              classes={view.classes.filter(
+                (c) =>
+                  c.startsAt >= nowIso &&
+                  members.some((m) => m.id === c.studentId),
               )}
               at={now}
             />
@@ -144,10 +164,14 @@ function Slots({
 function StudentCard({
   s,
   slots,
+  attendance,
+  nowOn,
   at,
 }: {
   s: TeacherStudent;
   slots: WeeklySlot[];
+  attendance: ReturnType<typeof attendanceShare>;
+  nowOn: ProgressTrack | null;
   at: Date;
 }) {
   return (
@@ -171,6 +195,22 @@ function StudentCard({
         <TFact label="Class length">{s.minutes} min</TFact>
         <TFact label="Days">{s.daysPerWeek} a week</TFact>
         <TFact label="Student’s time zone">{zoneLabelIn(s.zone, at)}</TFact>
+        {/* W-TCH-04.1 (parity audit, 3 Dec 2026): attendance and where the student is now. */}
+        <TFact label="Attendance, last 4 weeks">
+          {attendance.percent === null ? (
+            <span className="text-ink-muted">No classes held yet</span>
+          ) : (
+            <span className="tabular-nums">
+              {attendance.percent}%{" "}
+              <span className="text-ui text-ink-muted">
+                ({attendance.attended} of {attendance.held})
+              </span>
+            </span>
+          )}
+        </TFact>
+        <TFact label={nowOn ? `Now on: ${nowOn.label}` : "Now on"}>
+          {nowOn ? nowOn.current : <span className="text-ink-muted">No progress yet</span>}
+        </TFact>
       </dl>
       <div>
         <h4 className="text-ui font-medium text-ink-muted">Class times</h4>

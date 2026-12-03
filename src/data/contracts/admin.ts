@@ -84,9 +84,16 @@ export type RegistrationRecord = {
   leftAt: string | null;
   /** Summer only. */
   summer: { admission: "standard" | "complimentary" | "flexible"; feeCents: number; paidCents: number; method: string | null; paymentStatus: "paid" | "unpaid" | "cancelled" } | null;
-  /** "Create the class": teacher, Zoom link (manual paste or created), meeting id. */
-  classSetup: { teacherId: string; zoomUrl: string; meetingId: string | null; days: string[]; time: string; zone: string } | null;
+  /** "Create the class": teacher, Zoom link (manual paste or created), meeting id, and the Zoom account that hosts it (spec §7D.6 classes table "host account"). */
+  classSetup: { teacherId: string; zoomUrl: string; meetingId: string | null; host: string | null; days: string[]; time: string; zone: string } | null;
 };
+
+/**
+ * One account in the organisation's Zoom pool (spec §7D.6 Settings "Zoom account and licence pool"). `licensed` is
+ * whether the account carries a paid licence, so it can host classes longer than 40 minutes; `connected` is whether
+ * the Zoom API and webhooks are connected for it. Both are sample values until the Zoom restructure (spec §8 item 18).
+ */
+export type ZoomAccount = { id: string; licensed: boolean; connected: boolean };
 
 export type FamilyEvent = { at: string; text: string };
 
@@ -231,6 +238,7 @@ export type AdminSnapshot = {
   families: Family[];
   students: Student[];
   teachers: (Teacher & { zoomAccount: string | null })[];
+  zoomAccounts: ZoomAccount[];
   billing: BillingAccount[];
   familyAdmin: FamilyAdmin[];
   coupons: Coupon[];

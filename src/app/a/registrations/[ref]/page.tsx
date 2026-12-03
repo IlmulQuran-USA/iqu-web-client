@@ -41,6 +41,8 @@ export default async function RegistrationPage({ params }: { params: Promise<{ r
   const full = fullFeeCents(r);
   const monthly = r.agreedFeeCents ?? full;
   const open = r.reviewReasons.filter((x) => !x.resolvedAt);
+  // The host account defaults to the account the (default) teacher's classes run on.
+  const hostDefault = s.teachers.find((t) => t.id === (r.classSetup?.teacherId ?? s.teachers.find((x) => x.status === "active")?.id))?.zoomAccount ?? null;
   const resolved = r.reviewReasons.filter((x) => x.resolvedAt);
   const isMonthly = r.program === "monthly";
   const runs = billingRuns(b);
@@ -267,6 +269,7 @@ export default async function RegistrationPage({ params }: { params: Promise<{ r
                 items={[
                   ["Teacher", s.teachers.find((t) => t.id === r.classSetup!.teacherId)?.name ?? "—"],
                   ["Days and time", `${r.classSetup.days.join(", ")} · ${r.classSetup.time} CT`],
+                  ["Zoom host account", r.classSetup.host ?? "Not chosen"],
                   ["Zoom link", <a key="z" href={r.classSetup.zoomUrl} className="inline-flex min-h-11 items-center text-link underline underline-offset-2 break-all">{r.classSetup.zoomUrl}</a>],
                   ["Meeting id (read only)", r.classSetup.meetingId ?? "—"],
                 ]}
@@ -301,6 +304,17 @@ export default async function RegistrationPage({ params }: { params: Promise<{ r
                     ))}
                   </div>
                 </fieldset>
+                {/* W-ADM-03.5 (parity audit, 3 Dec 2026): the account that hosts the meeting, from the pool in Settings. */}
+                <Field label="Zoom host account" hint="The account the meeting is made on. Classes longer than 40 minutes need a licensed account.">
+                  <select name="host" defaultValue={r.classSetup?.host ?? hostDefault ?? ""} className={inputClass}>
+                    <option value="">Not chosen yet</option>
+                    {s.zoomAccounts.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.id} · {a.licensed ? "licensed" : "basic, 40 min limit"}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
                 <Field label="Zoom meeting" hint="Paste the link of a meeting made by hand. “Create automatically” arrives when the Zoom API is connected.">
                   <input name="zoomUrl" type="url" inputMode="url" defaultValue={r.classSetup?.zoomUrl ?? ""} placeholder="https://zoom.us/j/…" className={inputClass} />
                 </Field>

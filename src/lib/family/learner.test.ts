@@ -8,7 +8,7 @@ import { confirmWeekShape, detailExists, isDetailPath } from "../auth/exists.ts"
 import { attachmentLabel, attachmentProblem, readAttachment } from "./attachments.ts";
 import { familyBilling, previewAccount } from "./billing.ts";
 import { decideJoin, joinOpensAt, joinState, previewJoinState } from "./join.ts";
-import { homeworkWith, nextClass } from "./learner.ts";
+import { homeworkWith, nextClass, recentHomework } from "./learner.ts";
 
 /*
  * Portal Batch 4: the adult learner (student@, Farhana Karim, Toronto,
@@ -308,4 +308,23 @@ test("attachments: photos, PDFs and recordings up to 10 MB; anything else is ref
   assert.match(readAttachment("{not json") as string, /could not be read/);
   assert.deepEqual(readAttachment(JSON.stringify({ name: " a.pdf ", size: 1000.4, type: "application/pdf" })), { name: "a.pdf", size: 1000, type: "application/pdf" });
   assert.equal(attachmentLabel({ name: "a.pdf", size: 2_621_440, type: "application/pdf" }), "a.pdf (PDF, 2.5 MB)");
+});
+
+test("homework history: to-do work always, handed-in and checked work from the last month only (W-STU-05.4)", () => {
+  const items = [
+    { id: "a", due: "2026-10-01", status: "due" as const },
+    { id: "b", due: "2026-11-02", status: "reviewed" as const },
+    { id: "c", due: "2026-11-01", status: "submitted" as const },
+    { id: "d", due: "2026-10-20", status: "reviewed" as const },
+  ];
+  // 3 Dec minus 31 days = 2 Nov.
+  assert.deepEqual(recentHomework(items, "2026-12-03").map((h) => h.id), ["a", "b"]);
+});
+
+test("progress: the Tajweed rubric is for the Quran-reading courses only", async () => {
+  const data = source().src;
+  const yusuf = await data.progress.forStudent("s-yusuf");
+  assert.deepEqual(yusuf?.tajweed?.map((t) => t.rating), ["strong", "improving", "strong"]);
+  const farhana = await data.progress.forStudent("s-farhana");
+  assert.equal(farhana?.tajweed, null);
 });

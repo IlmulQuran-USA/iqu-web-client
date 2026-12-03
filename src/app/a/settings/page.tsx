@@ -36,7 +36,6 @@ export default async function SettingsPage() {
   const s = ctx.snap;
   const st = s.settings;
   const receiptLog = s.audit.filter((a) => a.action === "settings" && a.entityId.includes("receiptsBy"));
-  const accounts = [...new Set(s.teachers.map((t) => t.zoomAccount).filter(Boolean))] as string[];
 
   return (
     <AdminShell ctx={ctx} title="Settings" current="/a/settings">
@@ -150,9 +149,26 @@ export default async function SettingsPage() {
 
         <Panel title="Zoom and integrations">
           <ul className="space-y-2 text-ui">
-            <li className="flex flex-wrap items-center justify-between gap-2">
-              <span>Zoom accounts in use</span>
-              <span className="text-ink-body">{accounts.join(", ") || "None"}</span>
+            {/* W-ADM-12.3 (parity audit, 3 Dec 2026): the Zoom account and licence pool (spec §7D.6 Settings). Sample until the Zoom restructure (spec §8 item 18). */}
+            <li>
+              <span>Zoom account and licence pool</span>
+              <ul className="mt-1 divide-y divide-rule border-y border-rule">
+                {s.zoomAccounts.map((a) => {
+                  const teachers = s.teachers.filter((t) => t.zoomAccount === a.id).length;
+                  const classes = s.registrations.filter((r) => r.classSetup?.host === a.id).length;
+                  return (
+                    <li key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 py-2">
+                      <span>
+                        <span className="block font-medium text-ink">{a.id}</span>
+                        <span className="block text-ink-muted">
+                          {a.licensed ? "Licensed" : "Basic, 40 min limit"} · {teachers} {teachers === 1 ? "teacher" : "teachers"} · {classes} {classes === 1 ? "class" : "classes"}
+                        </span>
+                      </span>
+                      {a.connected ? <StatusChip status="success" tone="success" label="Connected" /> : <StatusChip status="warning" tone="warning" label="Not connected yet" />}
+                    </li>
+                  );
+                })}
+              </ul>
             </li>
             <li className="flex flex-wrap items-center justify-between gap-2">
               <span>Zoom webhooks (attendance)</span>

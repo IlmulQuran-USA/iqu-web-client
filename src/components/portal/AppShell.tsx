@@ -93,6 +93,7 @@ export const AREA_NAV: Record<Area, NavItem[]> = {
     { label: "Today", href: "/t/today", icon: CalendarClock },
     { label: "Week", href: "/t/schedule", icon: CalendarDays },
     { label: "Students", href: "/t/students", icon: Users },
+    { label: "Settings", href: "/t/settings", icon: Settings },
   ],
   // The family (Batch 3): the four everyday places are phone tabs; the rest sit under More.
   p: [
